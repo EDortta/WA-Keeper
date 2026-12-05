@@ -89,7 +89,11 @@
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_weight="1"
-                            android:text="−10 s"
+                            android:contentDescription="Voltar 10 segundos no vídeo"
+                            android:drawableTop="@drawable/ic_seek_back"
+                            android:drawableTint="@color/wa_primary"
+                            android:gravity="center"
+                            android:text=""
                             android:textAllCaps="false"
                             android:textColor="@color/wa_primary" />
 
@@ -129,7 +133,11 @@
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_weight="1"
-                            android:text="+10 s"
+                            android:contentDescription="Avançar 10 segundos no vídeo"
+                            android:drawableTop="@drawable/ic_seek_forward"
+                            android:drawableTint="@color/wa_primary"
+                            android:gravity="center"
+                            android:text=""
                             android:textAllCaps="false"
                             android:textColor="@color/wa_primary" />
                     </LinearLayout>
@@ -186,7 +194,10 @@
                             android:layout_height="52dp"
                             android:layout_weight="1"
                             android:minWidth="0dp"
-                            android:text="−10 s"
+                            android:contentDescription="Voltar 10 segundos no áudio"
+                            app:icon="@drawable/ic_seek_back"
+                            app:iconTint="@color/wa_primary"
+                            android:text=""
                             android:textAllCaps="false"
                             android:textColor="@color/wa_primary" />
 
@@ -242,7 +253,10 @@
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
                             android:minWidth="0dp"
-                            android:text="+10 s"
+                            android:contentDescription="Avançar 10 segundos no áudio"
+                            app:icon="@drawable/ic_seek_forward"
+                            app:iconTint="@color/wa_primary"
+                            android:text=""
                             android:textAllCaps="false"
                             android:textColor="@color/wa_primary" />
                     </LinearLayout>

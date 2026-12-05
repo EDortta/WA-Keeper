@@ -101,7 +101,11 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
-                android:text="−10 s"
+                android:contentDescription="Voltar 10 segundos"
+                android:drawableTop="@drawable/ic_seek_back"
+                android:drawableTint="@color/wa_primary"
+                android:gravity="center"
+                android:text=""
                 android:textAllCaps="false"
                 android:textColor="@color/wa_primary" />
 
@@ -145,7 +149,11 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:minWidth="0dp"
-                android:text="+10 s"
+                android:contentDescription="Avançar 10 segundos"
+                android:drawableTop="@drawable/ic_seek_forward"
+                android:drawableTint="@color/wa_primary"
+                android:gravity="center"
+                android:text=""
                 android:textAllCaps="false"
                 android:textColor="@color/wa_primary" />
         </LinearLayout>
