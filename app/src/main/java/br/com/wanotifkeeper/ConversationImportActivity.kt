@@ -1,6 +1,7 @@
 package br.com.wanotifkeeper
 
 import android.content.Intent
+import android.content.ComponentName
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -126,6 +127,7 @@ class ConversationImportActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val result = runCatching { importPayload(loaded, entityId) }
             result.onSuccess {
+                disableShareTargetAfterFirstSuccessfulImport()
                 Toast.makeText(
                     this@ConversationImportActivity,
                     "Importação concluída: ${it.imported} novas, ${it.duplicates} duplicadas",
@@ -143,6 +145,19 @@ class ConversationImportActivity : AppCompatActivity() {
                 ).show()
             }
         }
+    }
+
+    /**
+     * This activity is intentionally a one-time entry point from the system Sharesheet.
+     * Keeping its ACTION_SEND filters enabled makes Android keep ranking WA Keeper as a
+     * destination on every later share, even though the import is not a recurring action.
+     */
+    private fun disableShareTargetAfterFirstSuccessfulImport() {
+        packageManager.setComponentEnabledSetting(
+            ComponentName(this, ConversationImportActivity::class.java),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP
+        )
     }
 
     private suspend fun prepareIntent(intent: Intent): ImportPayload = withContext(Dispatchers.IO) {

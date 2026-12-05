@@ -232,12 +232,13 @@ class NotifListenerService : NotificationListenerService() {
         val isImage = picture != null || messageImage != null ||
             MediaVault.looksLikeImageMessage(text, isGroup)
         val isVoice = MediaVault.looksLikeVoiceMessage(text)
+        val messageTimestamp = lastMessageTimestamp(sbn.notification)
 
         val decision = repostGuard.classify(
             packageName = sbn.packageName,
             sender = title,
             text = text.trim(),
-            messageTime = lastMessageTimestamp(sbn.notification),
+            messageTime = messageTimestamp,
             hasImageContent = picture != null || messageImage != null,
             now = System.currentTimeMillis()
         )
@@ -266,10 +267,10 @@ class NotifListenerService : NotificationListenerService() {
         if (!isVoice && Prefs.isTtsEnabled(applicationContext, sbn.packageName) && playbackAllowed) {
             val announce = announcementGuard.shouldAnnounce(
                 packageName = sbn.packageName,
-                notificationKey = sbn.key,
                 sender = title,
                 text = text.trim(),
-                now = System.currentTimeMillis()
+                now = System.currentTimeMillis(),
+                messageTimestamp = messageTimestamp
             )
             if (announce) {
                 val mode = Prefs.ttsMessageMode(applicationContext, sbn.packageName, title)
