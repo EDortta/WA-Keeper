@@ -144,6 +144,32 @@ class AudioArbiter private constructor(context: Context) {
         }
     }
 
+    /**
+     * Recreates the TTS binder after Android tears down and rebinds the accessibility service.
+     * Some device security layers leave the process alive but invalidate the TTS engine during
+     * that transition. File playback is intentionally left untouched.
+     */
+    fun resetTextToSpeech() {
+        synchronized(lock) {
+            val speech = current as? Output.Speech
+            if (speech != null) {
+                currentToken++
+                speechSpeaking = false
+                queue.addFirst(speech)
+                current = null
+                currentSpeechPart = 0
+            }
+
+            runCatching { tts?.stop() }
+            runCatching { tts?.shutdown() }
+            tts = null
+            ttsReady = false
+            android.util.Log.i("WAK-Audio", "TTS reset after accessibility lifecycle transition")
+
+            if (!microphoneActive) resumeLocked()
+        }
+    }
+
     fun isAudiblyBusy(): Boolean = synchronized(lock) { !microphoneActive && current != null }
 
     fun setMicrophoneActive(active: Boolean) {

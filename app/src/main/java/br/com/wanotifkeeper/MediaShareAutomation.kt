@@ -280,6 +280,16 @@ object MediaShareAutomation {
 
 class MediaShareAccessibilityService : AccessibilityService() {
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        AudioArbiter.get(applicationContext).resetTextToSpeech()
+    }
+
+    override fun onDestroy() {
+        AudioArbiter.get(applicationContext).resetTextToSpeech()
+        super.onDestroy()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (BankMode.isEnabled(applicationContext)) return
         val root = rootInActiveWindow ?: return
