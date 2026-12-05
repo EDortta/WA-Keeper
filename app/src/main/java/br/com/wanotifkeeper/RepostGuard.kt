@@ -32,6 +32,7 @@ class RepostGuard(
         @Volatile var ts: Long,
         @Volatile var hasImage: Boolean,
         val exact: Boolean,
+        @Volatile var hasVideo: Boolean = false,
         /** Preenchido quando o INSERT termina; o repost que traz a imagem espera por ele. */
         val rowId: CompletableDeferred<Long> = CompletableDeferred()
     )
@@ -61,7 +62,8 @@ class RepostGuard(
         text: String,
         messageTime: Long?,
         hasImageContent: Boolean,
-        now: Long
+        now: Long,
+        hasVideoContent: Boolean = false
     ): Decision {
         purge(now)
 
@@ -70,7 +72,7 @@ class RepostGuard(
 
         val previous = seen[key]
         if (previous == null) {
-            val record = Record(now, hasImageContent, exact)
+            val record = Record(now, hasImageContent, exact, hasVideoContent)
             seen[key] = record
             if (seen.size > MAX_ENTRIES) seen.remove(seen.keys.first())
             return Decision.New(record)
@@ -80,8 +82,9 @@ class RepostGuard(
         // primeira vez, e é dele que a validade conta. Renovar a cada repost faria uma rajada
         // de reposts esticar a janela indefinidamente — e, na identidade aproximada, isso
         // engoliria a repetição intencional ("ok" de novo dois segundos depois) para sempre.
-        if (hasImageContent && !previous.hasImage) {
-            previous.hasImage = true
+        if ((hasImageContent && !previous.hasImage) || (hasVideoContent && !previous.hasVideo)) {
+            previous.hasImage = previous.hasImage || hasImageContent
+            previous.hasVideo = previous.hasVideo || hasVideoContent
             return Decision.AttachImage(previous)
         }
         return Decision.Drop

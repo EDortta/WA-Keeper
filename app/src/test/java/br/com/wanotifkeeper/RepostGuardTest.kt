@@ -80,6 +80,13 @@ class RepostGuardTest {
     }
 
     @Test
+    fun `repost que traz video anexa na linha original`() {
+        guard.classify(pkg, "Ana", "Vídeo", 1_000, false, 1_000, hasVideoContent = false)
+        val d = guard.classify(pkg, "Ana", "Vídeo", 1_000, false, 3_000, hasVideoContent = true)
+        assertTrue("o repost com vídeo tem que anexar", d is RepostGuard.Decision.AttachImage)
+    }
+
+    @Test
     fun `sem MessagingStyle a memoria e curta`() {
         // Sem timestamp por mensagem não dá para distinguir repetição intencional de repost;
         // passada a janela curta, o texto igual volta a valer como mensagem nova.

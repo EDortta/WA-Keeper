@@ -69,6 +69,7 @@ object DriveBackupStore {
 
         val baseName = stamp.format(Date(item.timestamp)) + "-" + item.id
         val imageName = item.imagePath?.let { copyMedia(context, mediaFolder, File(it), baseName + "-image") }
+        val videoName = item.videoPath?.let { copyMedia(context, mediaFolder, File(it), baseName + "-video") }
         val audioName = item.audioPath?.let { copyMedia(context, mediaFolder, File(it), baseName + "-audio") }
 
         val json = JSONObject()
@@ -83,6 +84,7 @@ object DriveBackupStore {
             .put("conversationKey", item.conversationKey ?: JSONObject.NULL)
             .put("transcript", item.transcript ?: JSONObject.NULL)
             .put("image", imageName ?: JSONObject.NULL)
+            .put("video", videoName ?: JSONObject.NULL)
             .put("audio", audioName ?: JSONObject.NULL)
 
         val targetName = "$baseName.json"

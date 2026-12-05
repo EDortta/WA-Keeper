@@ -139,7 +139,7 @@ class NotifListenerService : NotificationListenerService() {
 
     private suspend fun imagePathFromNotification(
         picture: Bitmap?,
-        messageImage: NotificationImage?,
+        messageImage: NotificationMedia?,
         postTime: Long
     ): String? {
         picture?.let { bmp -> savePicture(bmp, postTime)?.let { return it } }
@@ -154,6 +154,13 @@ class NotifListenerService : NotificationListenerService() {
         return null
     }
 
+    private suspend fun videoPathFromNotification(
+        messageVideo: NotificationMedia?,
+        postTime: Long
+    ): String? = messageVideo?.let {
+        MediaVault.captureVideoUri(applicationContext, it.uri, it.mimeType, postTime)
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         Prefs.registerChangeListener(applicationContext, voicePrefsListener)
@@ -162,7 +169,10 @@ class NotifListenerService : NotificationListenerService() {
         } else {
             motion.start()
             callDetector.start(scope)
-            scope.launch { runPurge() }
+            scope.launch {
+                repairMissingVideos()
+                runPurge()
+            }
         }
         scope.launch { runVoiceGateLoop() }
     }
@@ -227,10 +237,13 @@ class NotifListenerService : NotificationListenerService() {
             extras.getParcelable(Notification.EXTRA_PICTURE) as? Bitmap
         }.getOrNull()
 
-        val messageImage = extractMessagingStyleImage(sbn.notification, sbn.postTime)
+        val messageMedia = extractMessagingStyleMedia(sbn.notification, sbn.postTime)
+        val messageImage = messageMedia?.takeIf { it.mimeType?.startsWith("image/", ignoreCase = true) == true }
+        val messageVideo = messageMedia?.takeIf { it.mimeType?.startsWith("video/", ignoreCase = true) == true }
         val isGroup = extras.getBoolean("android.isGroupConversation", false)
         val isImage = picture != null || messageImage != null ||
             MediaVault.looksLikeImageMessage(text, isGroup)
+        val isVideo = messageVideo != null || MediaHints.looksLikeVideoMessage(text, isGroup)
         val isVoice = MediaVault.looksLikeVoiceMessage(text)
         val messageTimestamp = lastMessageTimestamp(sbn.notification)
 
@@ -240,6 +253,7 @@ class NotifListenerService : NotificationListenerService() {
             text = text.trim(),
             messageTime = messageTimestamp,
             hasImageContent = picture != null || messageImage != null,
+            hasVideoContent = messageVideo != null,
             now = System.currentTimeMillis()
         )
         val record = when (decision) {
@@ -250,8 +264,13 @@ class NotifListenerService : NotificationListenerService() {
                         decision.record.rowId.await()
                     } ?: return@launch
                     val path = imagePathFromNotification(picture, messageImage, sbn.postTime)
+                    val videoPath = videoPathFromNotification(messageVideo, sbn.postTime)
                     if (path != null) {
                         NotifDatabase.get(applicationContext).dao().setImagePath(rowId, path)
+                    } else if (videoPath != null) {
+                        NotifDatabase.get(applicationContext).dao().setVideoPath(rowId, videoPath)
+                    } else if (messageVideo != null) {
+                        captureVideo(rowId, sbn.packageName, sbn.postTime)
                     } else {
                         captureImage(rowId, sbn.packageName, sbn.postTime)
                     }
@@ -306,6 +325,7 @@ class NotifListenerService : NotificationListenerService() {
 
         scope.launch {
             val imagePath = imagePathFromNotification(picture, messageImage, sbn.postTime)
+            val videoPath = videoPathFromNotification(messageVideo, sbn.postTime)
 
             val db = NotifDatabase.get(applicationContext)
             val rowId = db.dao().insert(
@@ -315,6 +335,7 @@ class NotifListenerService : NotificationListenerService() {
                     timestamp = sbn.postTime,
                     packageName = sbn.packageName,
                     imagePath = imagePath,
+                    videoPath = videoPath,
                     conversationKey = conversationKey
                 )
             )
@@ -358,6 +379,9 @@ class NotifListenerService : NotificationListenerService() {
             val imageJob = if (imagePath == null && isImage) {
                 scope.launch { captureImage(rowId, sbn.packageName, sbn.postTime) }
             } else null
+            val videoJob = if (videoPath == null && isVideo) {
+                scope.launch { captureVideo(rowId, sbn.packageName, sbn.postTime) }
+            } else null
 
             runCatching { ScheduledMessageTrigger.onIncoming(applicationContext, sbn, title) }
 
@@ -368,6 +392,7 @@ class NotifListenerService : NotificationListenerService() {
                 captureAudio(rowId, sbn.packageName, title, sbn.postTime)
             }
             imageJob?.join()
+            videoJob?.join()
             if (shouldDriveBackup) {
                 runCatching { DriveBackupStore.backupMessage(applicationContext, rowId) }
             }
@@ -397,17 +422,20 @@ class NotifListenerService : NotificationListenerService() {
             .lastOrNull()?.timestamp?.takeIf { it > 0L }
     }.getOrNull()
 
-    private fun extractMessagingStyleImage(notification: Notification, postTime: Long): NotificationImage? = runCatching {
+    private fun extractMessagingStyleMedia(notification: Notification, postTime: Long): NotificationMedia? = runCatching {
         @Suppress("DEPRECATION")
         val bundles = notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         val last = Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles)
             .lastOrNull() ?: return null
         val uri = last.dataUri ?: return null
-        if (last.dataMimeType?.startsWith("image/", ignoreCase = true) != true) return null
+        val mimeType = last.dataMimeType ?: return null
+        if (!mimeType.startsWith("image/", ignoreCase = true) &&
+            !mimeType.startsWith("video/", ignoreCase = true)
+        ) return null
         if (last.timestamp > 0L && kotlin.math.abs(postTime - last.timestamp) > MESSAGE_TS_TOLERANCE_MS) {
             return null
         }
-        NotificationImage(uri, last.dataMimeType)
+        NotificationMedia(uri, mimeType)
     }.getOrNull()
 
     private suspend fun captureImage(rowId: Long, pkg: String, postTime: Long) {
@@ -417,6 +445,26 @@ class NotifListenerService : NotificationListenerService() {
             NotifDatabase.get(applicationContext).dao().setImagePath(rowId, path)
             return
         }
+    }
+
+    private suspend fun captureVideo(rowId: Long, pkg: String, postTime: Long) {
+        for (wait in MediaVault.IMAGE_RETRY_DELAYS_MS) {
+            delay(wait)
+            val path = MediaVault.captureLatestVideo(applicationContext, pkg, postTime) ?: continue
+            NotifDatabase.get(applicationContext).dao().setVideoPath(rowId, path)
+            return
+        }
+    }
+
+    /** Recupera vídeos recebidos antes de o suporte a vídeo estar instalado. */
+    private suspend fun repairMissingVideos() {
+        val dao = NotifDatabase.get(applicationContext).dao()
+        dao.getAll()
+            .asSequence()
+            .filter { it.videoPath == null && MediaHints.looksLikeVideoMessage(it.text) }
+            .forEach { item ->
+                captureVideo(item.id, item.packageName, item.timestamp)
+            }
     }
 
     private suspend fun captureAudio(
@@ -615,7 +663,7 @@ class NotifListenerService : NotificationListenerService() {
         runCatching { Retention.purge(applicationContext, now) }
     }
 
-    private data class NotificationImage(
+    private data class NotificationMedia(
         val uri: Uri,
         val mimeType: String?
     )

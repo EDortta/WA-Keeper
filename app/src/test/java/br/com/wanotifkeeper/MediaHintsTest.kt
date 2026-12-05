@@ -14,6 +14,20 @@ import org.junit.Test
  * temporal."*
  */
 class MediaHintsTest {
+    @Test
+    fun `rotulo de video recebido conta como video`() {
+        assertTrue(MediaHints.looksLikeVideoMessage("Vídeo"))
+        assertTrue(MediaHints.looksLikeVideoMessage("🎥 Vídeo"))
+        assertTrue(MediaHints.looksLikeVideoMessage("🎥 Enviou um vídeo (0:04)"))
+        assertTrue(MediaHints.looksLikeVideoMessage("2 vídeos"))
+        assertTrue(MediaHints.looksLikeVideoMessage("Ana: Vídeo", isGroup = true))
+    }
+
+    @Test
+    fun `frase mencionando video nao conta como anexo`() {
+        assertFalse(MediaHints.looksLikeVideoMessage("me manda o vídeo"))
+    }
+
 
     // --- o que TEM que continuar disparando o fallback de imagem ---
 

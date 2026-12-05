@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Copia para o armazenamento privado do app mídias recebidas que o WhatsApp grava
- * fora da notificação. Hoje cobre voice notes e imagens.
+ * fora da notificação. Cobre voice notes, imagens e vídeos.
  */
 object MediaVault {
 
@@ -69,6 +69,17 @@ object MediaVault {
                 File(base, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images")
             Prefs.PKG_BUSINESS ->
                 File(base, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Images")
+            else -> null
+        }
+    }
+
+    private fun videoRoot(pkg: String): File? {
+        val base = Environment.getExternalStorageDirectory()
+        return when (pkg) {
+            Prefs.PKG_WHATSAPP ->
+                File(base, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video")
+            Prefs.PKG_BUSINESS ->
+                File(base, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Video")
             else -> null
         }
     }
@@ -132,21 +143,38 @@ object MediaVault {
      * O URI pode deixar de ser válido quando a notificação some, então a cópia é imediata.
      */
     fun captureImageUri(ctx: Context, uri: Uri, mimeType: String?, aroundTs: Long): String? = synchronized(imageLock) {
-      runCatching {
-        // A #19 pede dedup pelo arquivo-fonte. Aqui a fonte é o URI: se a mesma notificação
-        // for repostada, reaproveitamos a cópia em vez de gerar um arquivo novo por vez.
-        uriCopies[uri.toString()]?.let { if (File(it).length() > 0L) return@runCatching it }
+        captureMediaUriLocked(ctx, uri, mimeType, aroundTs, "img-uri", Retention.imageDir(ctx))
+    }
+
+    fun captureVideoUri(ctx: Context, uri: Uri, mimeType: String?, aroundTs: Long): String? = synchronized(imageLock) {
+        captureMediaUriLocked(ctx, uri, mimeType, aroundTs, "video-uri", videoDir(ctx))
+    }
+
+    private fun captureMediaUriLocked(
+        ctx: Context,
+        uri: Uri,
+        mimeType: String?,
+        aroundTs: Long,
+        prefix: String,
+        destinationDir: File
+    ): String? {
+      return runCatching {
+        val cacheKey = "$prefix:${uri}"
+        uriCopies[cacheKey]?.let { if (File(it).length() > 0L) return@runCatching it }
         val ext = when {
             mimeType.equals("image/jpeg", ignoreCase = true) -> ".jpg"
             mimeType.equals("image/png", ignoreCase = true) -> ".png"
             mimeType.equals("image/webp", ignoreCase = true) -> ".webp"
             mimeType.equals("image/heic", ignoreCase = true) -> ".heic"
+            mimeType.equals("video/mp4", ignoreCase = true) -> ".mp4"
+            mimeType.equals("video/3gpp", ignoreCase = true) -> ".3gp"
+            mimeType.equals("video/webm", ignoreCase = true) -> ".webm"
             else -> ".img"
         }
         // O sufixo de sequência existe porque duas notificações podem ter o MESMO postTime
         // (o resumo do grupo e a filha, ou uma atualização da mesma notificação). Sem ele,
         // duas linhas apontariam para o mesmo arquivo e uma ficaria com a imagem da outra.
-        val dest = File(Retention.imageDir(ctx), "img-uri-$aroundTs-${destSeq.incrementAndGet()}$ext")
+        val dest = File(destinationDir, "$prefix-$aroundTs-${destSeq.incrementAndGet()}$ext")
         val input = ctx.contentResolver.openInputStream(uri) ?: return null
         try {
             input.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
@@ -161,7 +189,7 @@ object MediaVault {
             dest.delete()
             return@runCatching null
         }
-        uriCopies[uri.toString()] = dest.absolutePath
+        uriCopies[cacheKey] = dest.absolutePath
         dest.absolutePath
       }.getOrNull()
     }
@@ -210,12 +238,42 @@ object MediaVault {
         }.getOrNull()
     }
 
+    fun captureLatestVideo(ctx: Context, pkg: String, aroundTs: Long): String? = synchronized(imageLock) {
+        if (!hasAllFilesAccess()) return null
+        val root = videoRoot(pkg)?.takeIf { it.isDirectory } ?: return null
+        val cutoff = aroundTs - IMAGE_WINDOW_BACK_MS
+        val ceiling = aroundTs + IMAGE_WINDOW_FORWARD_MS
+        val dirs = buildList {
+            add(root)
+            root.listFiles { f -> f.isDirectory && WEEK_DIR.matches(f.name) }
+                ?.sortedByDescending { it.name }
+                ?.take(2)
+                ?.let(::addAll)
+        }
+        val settled = System.currentTimeMillis() - FILE_SETTLE_MS
+        val candidate = dirs
+            .flatMap { dir -> dir.listFiles { f -> f.isFile && isVideoFile(f) }?.toList() ?: emptyList() }
+            .filter { it.lastModified() in cutoff..ceiling && it.lastModified() <= settled && key(it) !in consumed }
+            .minByOrNull { kotlin.math.abs(it.lastModified() - aroundTs) }
+            ?: return null
+        return runCatching {
+            val dest = File(videoDir(ctx), "video-$aroundTs-${candidate.name}")
+            candidate.copyTo(dest, overwrite = true)
+            consumed.add(key(candidate))
+            dest.absolutePath
+        }.getOrNull()
+    }
+
     /** Subpasta de semana do WhatsApp (ex.: `202635`). Exclui `Sent/` e `Private/`. */
     private val WEEK_DIR = Regex("^\\d{4,8}$")
 
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif")
 
     private fun isImageFile(f: File): Boolean = f.extension.lowercase() in IMAGE_EXTENSIONS
+
+    private val VIDEO_EXTENSIONS = setOf("mp4", "3gp", "mkv", "webm", "avi", "mov")
+
+    private fun isVideoFile(f: File): Boolean = f.extension.lowercase() in VIDEO_EXTENSIONS
 
     private fun key(f: File): String = "${f.absolutePath}:${f.lastModified()}"
 
@@ -252,4 +310,7 @@ object MediaVault {
      * enxergar, por construção: nenhum comentário precisa manter isso alinhado.
      */
     private val IMAGE_WINDOW_FORWARD_MS = IMAGE_RETRY_DELAYS_MS.sum() - FILE_SETTLE_MS
+
+    fun videoDir(ctx: Context): File =
+        File(ctx.filesDir, "notif-videos").apply { mkdirs() }
 }

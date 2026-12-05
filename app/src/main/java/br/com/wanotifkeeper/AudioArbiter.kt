@@ -136,6 +136,17 @@ class AudioArbiter private constructor(context: Context) {
         true
     }
 
+    fun seekFileBy(deltaMs: Int): Boolean = synchronized(lock) {
+        if (current !is Output.FileAudio || player == null || !playerPrepared) {
+            return@synchronized false
+        }
+        runCatching {
+            val target = (player!!.currentPosition + deltaMs)
+                .coerceIn(0, player!!.duration)
+            player!!.seekTo(target)
+        }.isSuccess
+    }
+
     fun isBusy(): Boolean = synchronized(lock) { current != null || queue.isNotEmpty() }
 
     fun pauseAll() {

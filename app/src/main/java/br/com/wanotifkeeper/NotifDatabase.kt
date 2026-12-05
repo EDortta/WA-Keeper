@@ -20,6 +20,7 @@ data class NotifEntity(
     val timestamp: Long,
     val packageName: String = "com.whatsapp",
     val imagePath: String? = null,
+    val videoPath: String? = null,
     val audioPath: String? = null,
     val sourceType: String = "NOTIFICATION",
     val sourceRef: String? = null,
@@ -157,6 +158,9 @@ interface NotifDao {
     @Query("UPDATE notifications SET imagePath = :path WHERE id = :id")
     suspend fun setImagePath(id: Long, path: String)
 
+    @Query("UPDATE notifications SET videoPath = :path WHERE id = :id")
+    suspend fun setVideoPath(id: Long, path: String)
+
     @Query("UPDATE notifications SET audioPath = :path WHERE id = :id")
     suspend fun setAudioPath(id: Long, path: String)
 
@@ -210,6 +214,9 @@ interface NotifDao {
 
     @Query("SELECT imagePath FROM notifications WHERE imagePath IS NOT NULL")
     suspend fun allImagePaths(): List<String>
+
+    @Query("SELECT videoPath FROM notifications WHERE videoPath IS NOT NULL")
+    suspend fun allVideoPaths(): List<String>
 
     @Query("DELETE FROM notifications WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
@@ -345,7 +352,7 @@ interface SettingsDao {
         TranscriptionRunEntity::class,
         ConversationBindingEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class NotifDatabase : RoomDatabase() {
@@ -543,6 +550,12 @@ abstract class NotifDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notifications ADD COLUMN videoPath TEXT")
+            }
+        }
+
         fun get(ctx: Context): NotifDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 ctx.applicationContext,
@@ -561,7 +574,8 @@ abstract class NotifDatabase : RoomDatabase() {
                 MIGRATION_10_11,
                 MIGRATION_11_12,
                 MIGRATION_12_13,
-                MIGRATION_13_14
+                MIGRATION_13_14,
+                MIGRATION_14_15
             ).build().also { INSTANCE = it }
         }
     }
