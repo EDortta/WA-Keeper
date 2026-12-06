@@ -24,42 +24,5 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnTranscriptionHistory.setOnClickListener { open(TranscriptionHistoryActivity::class.java) }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshBankModeStatus()
-        refreshDriveBackupStatus()
-    }
-
     private fun open(activity: Class<*>) = startActivity(Intent(this, activity))
-
-    private fun refreshBankModeStatus() {
-        binding.tvBankModeSummary.text = when (BankMode.status(this)) {
-            BankModeStatus.NORMAL -> "Desligado · WA Keeper funcionando normalmente"
-            BankModeStatus.WAITING_ACCESSIBILITY -> "Ativo · falta desligar Acessibilidade"
-            BankModeStatus.WAITING_NOTIFICATION_ACCESS -> "Ativo · falta desligar Acesso a notificações"
-            BankModeStatus.READY -> "Ativo · pronto para tentar abrir o banco"
-            BankModeStatus.RESUME_NEEDS_ACCESSIBILITY -> "WA Keeper retomado · Acessibilidade ainda desligada"
-            BankModeStatus.RESUME_NEEDS_NOTIFICATION_ACCESS -> "WA Keeper retomado · Acesso a notificações ainda desligado"
-        }
-    }
-
-    private fun refreshDriveBackupStatus() {
-        val uri = DriveBackupPolicy.rootUri(this)
-        if (uri == null) {
-            binding.tvDriveBackupStatus.text = "Google Drive não configurado"
-            binding.btnDriveBackup.text = "Configurar backup no Google Drive"
-            return
-        }
-        val folder = uri.lastPathSegment
-            ?.replace("primary:", "")
-            ?.substringAfterLast('/')
-            ?.takeIf { it.isNotBlank() }
-        val global = if (DriveBackupPolicy.globalEnabled(this)) "ativo" else "seletivo"
-        binding.tvDriveBackupStatus.text = buildString {
-            append("Google Drive configurado")
-            if (folder != null) append(" · ").append(folder)
-            append(" · backup ").append(global)
-        }
-        binding.btnDriveBackup.text = "Gerenciar backup no Google Drive"
-    }
 }

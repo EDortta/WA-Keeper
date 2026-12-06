@@ -20,93 +20,101 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="true">
-        <LinearLayout
+
+        <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
             android:padding="16dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:text="Escolha uma área para configurar"
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="14sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAppearance"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Aparência"
-                android:textAllCaps="false" />
-            <TextView style="@style/SettingsSummary" android:text="Tema claro, escuro ou automático." />
+                style="@style/SettingsIconTile"
+                android:contentDescription="Aparência"
+                android:tooltipText="Aparência"
+                app:icon="@drawable/ic_settings_palette"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toStartOf="@id/btnTtsSettings"
+                app:layout_constraintHorizontal_chainStyle="spread"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTtsSettings"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Leitura em voz alta"
-                android:textAllCaps="false" />
-            <TextView style="@style/SettingsSummary" android:text="Contas e locais em que as mensagens serão lidas." />
+                style="@style/SettingsIconTile"
+                android:contentDescription="Leitura em voz alta"
+                android:tooltipText="Leitura em voz alta"
+                app:icon="@drawable/ic_tts_full"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toStartOf="@id/btnAudioSettings"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toEndOf="@id/btnAppearance"
+                app:layout_constraintTop_toTopOf="parent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAudioSettings"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Áudios recebidos"
-                android:textAllCaps="false" />
-            <TextView style="@style/SettingsSummary" android:text="Guarda e reprodução de áudios de voz." />
+                style="@style/SettingsIconTile"
+                android:contentDescription="Áudios recebidos"
+                android:tooltipText="Áudios recebidos"
+                app:icon="@drawable/ic_settings_audio"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toEndOf="@id/btnTtsSettings"
+                app:layout_constraintTop_toTopOf="parent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnVoiceSettings"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                style="@style/SettingsIconTile"
                 android:layout_marginTop="12dp"
-                android:text="Comandos de voz"
-                android:textAllCaps="false" />
-            <TextView style="@style/SettingsSummary" android:text="Ativação, conta padrão e tempo de escuta." />
+                android:contentDescription="Comandos de voz"
+                android:tooltipText="Comandos de voz"
+                app:icon="@drawable/ic_settings_mic"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toStartOf="@id/btnBankMode"
+                app:layout_constraintHorizontal_chainStyle="spread"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnAppearance" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:layout_marginBottom="8dp"
-                android:text="Dados e segurança"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView android:id="@+id/tvBankModeSummary" style="@style/SettingsSummary" android:text="Desligado · WA Keeper funcionando normalmente" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBankMode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Abrir Modo Banco" />
+                style="@style/SettingsIconTile"
+                android:layout_marginTop="12dp"
+                android:contentDescription="Modo Banco"
+                android:tooltipText="Modo Banco"
+                app:icon="@drawable/ic_settings_shield"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toStartOf="@id/btnDriveBackup"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toEndOf="@id/btnVoiceSettings"
+                app:layout_constraintTop_toBottomOf="@id/btnTtsSettings" />
 
-            <TextView android:id="@+id/tvDriveBackupStatus" style="@style/SettingsSummary" android:layout_marginTop="20dp" android:text="Google Drive não configurado" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDriveBackup"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Configurar backup no Google Drive"
-                android:textAllCaps="false" />
+                style="@style/SettingsIconTile"
+                android:layout_marginTop="12dp"
+                android:contentDescription="Backup no Google Drive"
+                android:tooltipText="Backup no Google Drive"
+                app:icon="@drawable/ic_settings_backup"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHorizontal_weight="1"
+                app:layout_constraintStart_toEndOf="@id/btnBankMode"
+                app:layout_constraintTop_toBottomOf="@id/btnAudioSettings" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTranscriptionHistory"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Ver histórico de transcrições"
-                android:textAllCaps="false" />
-        </LinearLayout>
+                style="@style/SettingsIconTile"
+                android:layout_marginTop="12dp"
+                android:contentDescription="Histórico de transcrições"
+                android:tooltipText="Histórico de transcrições"
+                app:icon="@drawable/ic_settings_history"
+                app:layout_constraintDimensionRatio="1:1"
+                app:layout_constraintEnd_toEndOf="@id/btnVoiceSettings"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnVoiceSettings" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>
 </LinearLayout>
