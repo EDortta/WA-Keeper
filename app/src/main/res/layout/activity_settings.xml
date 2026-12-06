@@ -24,11 +24,13 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="16dp">
+            android:padding="12dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAppearance"
                 style="@style/SettingsIconTile"
+                android:layout_marginEnd="12dp"
+                android:text="Tema"
                 android:contentDescription="Aparência"
                 android:tooltipText="Aparência"
                 app:icon="@drawable/ic_settings_palette"
@@ -42,6 +44,8 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTtsSettings"
                 style="@style/SettingsIconTile"
+                android:layout_marginEnd="12dp"
+                android:text="Leitura"
                 android:contentDescription="Leitura em voz alta"
                 android:tooltipText="Leitura em voz alta"
                 app:icon="@drawable/ic_tts_full"
@@ -54,6 +58,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAudioSettings"
                 style="@style/SettingsIconTile"
+                android:text="Áudios"
                 android:contentDescription="Áudios recebidos"
                 android:tooltipText="Áudios recebidos"
                 app:icon="@drawable/ic_settings_audio"
@@ -66,7 +71,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnVoiceSettings"
                 style="@style/SettingsIconTile"
+                android:layout_marginEnd="12dp"
                 android:layout_marginTop="12dp"
+                android:text="Voz"
                 android:contentDescription="Comandos de voz"
                 android:tooltipText="Comandos de voz"
                 app:icon="@drawable/ic_settings_mic"
@@ -80,7 +87,9 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBankMode"
                 style="@style/SettingsIconTile"
+                android:layout_marginEnd="12dp"
                 android:layout_marginTop="12dp"
+                android:text="Banco"
                 android:contentDescription="Modo Banco"
                 android:tooltipText="Modo Banco"
                 app:icon="@drawable/ic_settings_shield"
@@ -94,6 +103,7 @@
                 android:id="@+id/btnDriveBackup"
                 style="@style/SettingsIconTile"
                 android:layout_marginTop="12dp"
+                android:text="Backup"
                 android:contentDescription="Backup no Google Drive"
                 android:tooltipText="Backup no Google Drive"
                 app:icon="@drawable/ic_settings_backup"
@@ -107,6 +117,7 @@
                 android:id="@+id/btnTranscriptionHistory"
                 style="@style/SettingsIconTile"
                 android:layout_marginTop="12dp"
+                android:text="Histórico"
                 android:contentDescription="Histórico de transcrições"
                 android:tooltipText="Histórico de transcrições"
                 app:icon="@drawable/ic_settings_history"
