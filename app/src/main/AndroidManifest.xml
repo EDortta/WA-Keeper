@@ -148,6 +148,11 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
+        <activity android:name=".AppearanceSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".SpeechSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".AudioSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
+        <activity android:name=".VoiceCommandsSettingsActivity" android:exported="false" android:parentActivityName=".SettingsActivity" />
+
         <activity
             android:name=".TranscriptionHistoryActivity"
             android:exported="false"

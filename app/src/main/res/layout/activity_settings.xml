@@ -20,7 +20,6 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="true">
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -30,642 +29,84 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="16dp"
+                android:text="Escolha uma área para configurar"
+                android:textColor="@color/wa_text_secondary"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAppearance"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:text="Aparência"
+                android:textAllCaps="false" />
+            <TextView style="@style/SettingsSummary" android:text="Tema claro, escuro ou automático." />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnTtsSettings"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Leitura em voz alta"
+                android:textAllCaps="false" />
+            <TextView style="@style/SettingsSummary" android:text="Contas e locais em que as mensagens serão lidas." />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAudioSettings"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Áudios recebidos"
+                android:textAllCaps="false" />
+            <TextView style="@style/SettingsSummary" android:text="Guarda e reprodução de áudios de voz." />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVoiceSettings"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Comandos de voz"
+                android:textAllCaps="false" />
+            <TextView style="@style/SettingsSummary" android:text="Ativação, conta padrão e tempo de escuta." />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:layout_marginBottom="8dp"
+                android:text="Dados e segurança"
                 android:textColor="@color/wa_text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:text="Escolha o tema do WA Keeper. Automático acompanha a configuração clara/escura do Android."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
-            <RadioGroup
-                android:id="@+id/rgTheme"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="28dp"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/rbThemeDark"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Escuro"
-                    android:textColor="@color/wa_text_primary" />
-
-                <RadioButton
-                    android:id="@+id/rbThemeLight"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Claro"
-                    android:textColor="@color/wa_text_primary" />
-
-                <RadioButton
-                    android:id="@+id/rbThemeAuto"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Auto"
-                    android:textColor="@color/wa_text_primary" />
-
-            </RadioGroup>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:text="Modo Banco"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvBankModeSummary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:text="Desligado · WA Keeper funcionando normalmente"
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
+            <TextView android:id="@+id/tvBankModeSummary" style="@style/SettingsSummary" android:text="Desligado · WA Keeper funcionando normalmente" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBankMode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Abrir Modo Banco"
-                app:cornerRadius="12dp" />
+                android:text="Abrir Modo Banco" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="28dp"
-                android:text="Pausa o WA Keeper e guia você para desligar temporariamente os acessos especiais antes de usar um app bancário."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:text="Backup fora do aparelho"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="Preserva no Google Drive as conversas escolhidas, com regras globais e exceções por conta, entidade ou conversa."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvDriveBackupStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:text="Google Drive não configurado"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
+            <TextView android:id="@+id/tvDriveBackupStatus" style="@style/SettingsSummary" android:layout_marginTop="20dp" android:text="Google Drive não configurado" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDriveBackup"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="28dp"
                 android:text="Configurar backup no Google Drive"
                 android:textAllCaps="false" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:text="Transcrições"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:text="Acompanhe duração do áudio, tempo gasto e a qualidade que você avaliou para cada modelo."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTranscriptionHistory"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="28dp"
+                android:layout_marginTop="20dp"
                 android:text="Ver histórico de transcrições"
                 android:textAllCaps="false" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:text="Leitura em voz alta em movimento"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:text="Quando o aparelho detecta que você está em movimento, as mensagens que chegam são lidas em voz alta. Escolha para quais contas."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="@color/wa_surface">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="8dp">
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swWhatsapp"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="WhatsApp"
-                        android:textColor="@color/wa_text_primary"
-                        android:textSize="16sp" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:background="@color/wa_border" />
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swBusiness"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="WhatsApp Business"
-                        android:textColor="@color/wa_text_primary"
-                        android:textSize="16sp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="A leitura usa o mecanismo de voz do próprio Android e respeita o áudio do carro. Nenhum dado sai do aparelho."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="12sp" />
-
-            <LinearLayout
-                android:id="@+id/groupTtsLocations"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="4dp"
-                    android:text="Leitura por localização"
-                    android:textColor="@color/wa_text_primary"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="Em cada lugar, escolha manter o modo automático, ficar em silêncio ou ler sempre — mesmo parado. Fora dos lugares, nada muda."
-                    android:textColor="@color/wa_text_secondary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvTtsLocationPermission"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="Permita a localização para cadastrar um lugar. O WA Keeper usa apenas a localização do aparelho."
-                    android:textColor="@color/wa_text_secondary"
-                    android:textSize="12sp" />
-
-                <LinearLayout
-                    android:id="@+id/locationPlacesContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAddTtsLocation"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:text="Adicionar localização atual"
-                    android:textAllCaps="false" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAddTtsMapLocation"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Adicionar ponto no mapa"
-                    android:textAllCaps="false" />
-
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:layout_marginBottom="4dp"
-                android:text="Guardar áudios de voz recebidos"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:text="Copia o áudio de voz recebido para o aparelho assim que ele chega — mesmo que a pessoa apague depois. Precisa da permissão de acesso a todos os arquivos."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="@color/wa_surface">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="8dp">
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swAudioWhatsapp"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Guardar áudios — WhatsApp"
-                        android:textColor="@color/wa_text_primary"
-                        android:textSize="16sp" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:background="@color/wa_border" />
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swAudioBusiness"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Guardar áudios — Business"
-                        android:textColor="@color/wa_text_primary"
-                        android:textSize="16sp" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:background="@color/wa_border" />
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/swAudioMotion"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="56dp"
-                        android:paddingHorizontal="12dp"
-                        android:text="Tocar áudio recebido em movimento"
-                        android:textColor="@color/wa_text_primary"
-                        android:textSize="16sp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
-            <TextView
-                android:id="@+id/tvAudioPermission"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="#FFF4E5"
-                android:foreground="?attr/selectableItemBackground"
-                android:padding="14dp"
-                android:text="⚠️  Toque para conceder “Acesso a todos os arquivos” — necessário para ler a pasta de áudios do WhatsApp."
-                android:textColor="#8A5A00"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Só áudios recebidos, e só o que já foi baixado. A correlação com o remetente é por horário, então pode falhar em rajada de áudios de vários contatos."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:layout_marginBottom="4dp"
-                android:text="Comandos de voz"
-                android:textColor="@color/wa_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:text="Diga “Godofredo” antes do comando (ex.: “Godofredo, leia as últimas mensagens de Fulano”). Escuta ativa só em movimento ou por um tempo manual, e nunca durante ligação. Reconhecimento 100% no aparelho — nenhum áudio sai daqui."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvVoiceUnsupported"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Requer Android 12 ou mais recente."
-                android:textColor="@color/wa_text_secondary"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/groupVoiceCommands"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp"
-                    app:cardBackgroundColor="@color/wa_surface">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="8dp">
-
-                        <com.google.android.material.switchmaterial.SwitchMaterial
-                            android:id="@+id/swVoiceCommands"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="56dp"
-                            android:paddingHorizontal="12dp"
-                            android:text="Ativar comandos de voz"
-                            android:textColor="@color/wa_text_primary"
-                            android:textSize="16sp" />
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginHorizontal="12dp"
-                            android:background="@color/wa_border" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="12dp"
-                            android:paddingTop="12dp"
-                            android:text="Conta padrão"
-                            android:textColor="@color/wa_text_primary"
-                            android:textSize="14sp" />
-
-                        <RadioGroup
-                            android:id="@+id/rgVoiceAccount"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="12dp"
-                            android:paddingBottom="8dp">
-
-                            <RadioButton
-                                android:id="@+id/rbVoiceWhatsapp"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="WhatsApp"
-                                android:textColor="@color/wa_text_primary"
-                                android:textSize="14sp" />
-
-                            <RadioButton
-                                android:id="@+id/rbVoiceBusiness"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Business"
-                                android:textColor="@color/wa_text_primary"
-                                android:textSize="14sp" />
-
-                        </RadioGroup>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginHorizontal="12dp"
-                            android:background="@color/wa_border" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="12dp"
-                            android:paddingTop="12dp"
-                            android:text="Ouvir por um tempo (mesmo parado)"
-                            android:textColor="@color/wa_text_primary"
-                            android:textSize="14sp" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="8dp"
-                            android:paddingTop="8dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer15m"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="15m"
-                                android:textSize="12sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer30m"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="30m"
-                                android:textSize="12sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer1h"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="1h"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:paddingHorizontal="8dp"
-                            android:paddingBottom="8dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer2h"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="2h"
-                                android:textSize="12sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer4h"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="4h"
-                                android:textSize="12sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnTimer8h"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:layout_margin="2dp"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:text="8h"
-                                android:textSize="12sp" />
-
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingHorizontal="12dp"
-                            android:paddingBottom="10dp">
-
-                            <TextView
-                                android:id="@+id/tvVoiceTimerStatus"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="Timer manual desligado"
-                                android:textColor="@color/wa_text_secondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/btnVoiceTimerStop"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:foreground="?attr/selectableItemBackground"
-                                android:padding="4dp"
-                                android:text="Parar agora"
-                                android:textColor="#128C7E"
-                                android:textSize="13sp"
-                                android:textStyle="bold"
-                                android:visibility="gone" />
-
-                        </LinearLayout>
-
-                    </LinearLayout>
-
-                </androidx.cardview.widget.CardView>
-
-                <TextView
-                    android:id="@+id/tvVoicePermission"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#FFF4E5"
-                    android:foreground="?attr/selectableItemBackground"
-                    android:padding="14dp"
-                    android:text="⚠️  Toque para conceder acesso ao microfone e às notificações — necessário para os comandos de voz."
-                    android:textColor="#8A5A00"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/tvVoiceSpeechPackMissing"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="#FFF4E5"
-                    android:foreground="?attr/selectableItemBackground"
-                    android:padding="14dp"
-                    android:text="⚠️  Pacote de voz em português não encontrado no aparelho. Toque para abrir as configurações de voz do sistema e baixá-lo."
-                    android:textColor="#8A5A00"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-            </LinearLayout>
-
         </LinearLayout>
-
     </ScrollView>
-
 </LinearLayout>
