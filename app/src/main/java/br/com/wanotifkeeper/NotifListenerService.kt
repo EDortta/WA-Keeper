@@ -295,7 +295,11 @@ class NotifListenerService : NotificationListenerService() {
 
         // O modo manual permite explicitamente a leitura automática mesmo parado; a preferência
         // por conta continua sendo respeitada. O botão PLAY individual não passa por esta regra.
-        val playbackAllowed = motion.isInMotion() || ManualReadMode.isEnabled()
+        val playbackAllowed = TtsLocationPolicy.playbackAllowed(
+            applicationContext,
+            motion = motion.isInMotion(),
+            manual = ManualReadMode.isEnabled()
+        )
         if (!isVoice && Prefs.isTtsEnabled(applicationContext, sbn.packageName) && playbackAllowed) {
             val announce = announcementGuard.shouldAnnounce(
                 packageName = sbn.packageName,

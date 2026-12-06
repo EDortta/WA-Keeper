@@ -114,6 +114,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnReadMode.setOnClickListener {
+            // Uma cerca GPS explícita é avaliada primeiro. Seu toque só inverte
+            // a autorização enquanto esta mesma cerca for a cerca atual.
+            val geofenceAllowed = TtsLocationPolicy.toggleCurrentGeofenceAuthorization(this)
+            if (geofenceAllowed != null) {
+                renderReadMode()
+                Toast.makeText(
+                    this,
+                    if (geofenceAllowed) "Leitura automática ligada nesta localização" else "Leitura automática silenciada nesta localização",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
             val enabled = ManualReadMode.toggle()
             renderReadMode()
             Toast.makeText(
@@ -177,13 +190,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderReadMode() {
-        val enabled = ManualReadMode.isEnabled()
+        val geofenceAllowed = TtsLocationPolicy.currentGeofenceAuthorization(this)
+        val enabled = geofenceAllowed ?: ManualReadMode.isEnabled()
         binding.btnReadMode.alpha = 1f
         binding.btnReadMode.setColorFilter(Color.parseColor(if (enabled) READ_MODE_ON else READ_MODE_OFF))
-        binding.btnReadMode.contentDescription = if (enabled) {
-            "Desativar leitura automática quando parado"
-        } else {
-            "Ativar leitura automática mesmo parado"
+        binding.btnReadMode.contentDescription = when (geofenceAllowed) {
+            true -> "Silenciar leitura automática nesta localização"
+            false -> "Ativar leitura automática nesta localização"
+            null -> if (enabled) {
+                "Desativar leitura automática quando parado"
+            } else {
+                "Ativar leitura automática mesmo parado"
+            }
         }
     }
 
