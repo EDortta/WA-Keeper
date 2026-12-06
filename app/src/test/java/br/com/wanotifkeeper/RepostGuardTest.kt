@@ -37,6 +37,55 @@ class RepostGuardTest {
     }
 
     @Test
+    fun `repost de progresso com texto e timestamp alterados e descartado`() {
+        // `sending_media` não tem MessagingStyle: a mesma operação alterna textos/locales e
+        // alguns aparelhos também atualizam postTime. A chave da operação é estável até remover.
+        assertTrue(
+            guard.classify(
+                pkg, "WhatsApp", "Sending video to Clipboard", 1_000, false, 1_000,
+                transientNotificationKey = "same-sending-media"
+            ) is RepostGuard.Decision.New
+        )
+        assertTrue(
+            guard.classify(
+                pkg, "WhatsApp", "Enviando 1 vídeo", 2_000, false, 1_050,
+                transientNotificationKey = "same-sending-media"
+            ) is RepostGuard.Decision.Drop
+        )
+    }
+
+    @Test
+    fun `operacao removida permite novo envio igual mesmo se a chave for reutilizada`() {
+        guard.classify(
+            pkg, "WhatsApp", "Enviando 1 vídeo", null, false, 1_000,
+            transientNotificationKey = "reused-sending-media"
+        )
+        guard.forgetTransientNotification(pkg, "reused-sending-media")
+        val next = guard.classify(
+            pkg, "WhatsApp", "Enviando 1 vídeo", null, false, 2_000,
+            transientNotificationKey = "reused-sending-media"
+        )
+        assertTrue(next is RepostGuard.Decision.New)
+    }
+
+    @Test
+    fun `repost de progresso que traz video anexa na linha original apesar de texto alterado`() {
+        val first = guard.classify(
+            pkg, "WhatsApp", "Sending video to Clipboard", null, false, 1_000,
+            hasVideoContent = false,
+            transientNotificationKey = "sending-video"
+        ) as RepostGuard.Decision.New
+        first.record.rowId.complete(73L)
+        val attachment = guard.classify(
+            pkg, "WhatsApp", "Enviando 1 vídeo", null, false, 1_100,
+            hasVideoContent = true,
+            transientNotificationKey = "sending-video"
+        )
+        assertTrue(attachment is RepostGuard.Decision.AttachImage)
+        assertTrue(first.record === (attachment as RepostGuard.Decision.AttachImage).record)
+    }
+
+    @Test
     fun `segunda mensagem da mesma pessoa com o mesmo texto e nova`() {
         // "ok" duas vezes de propósito, com timestamps diferentes: são duas mensagens.
         classify("ok", messageTime = 1_000, now = 1_000)
@@ -77,6 +126,13 @@ class RepostGuardTest {
         classify("📷 Foto", messageTime = 1_000, now = 1_000, hasImage = true)
         val d = classify("📷 Foto", messageTime = 1_000, now = 2_000, hasImage = true)
         assertTrue(d is RepostGuard.Decision.Drop)
+    }
+
+    @Test
+    fun `repost que traz video anexa na linha original`() {
+        guard.classify(pkg, "Ana", "Vídeo", 1_000, false, 1_000, hasVideoContent = false)
+        val d = guard.classify(pkg, "Ana", "Vídeo", 1_000, false, 3_000, hasVideoContent = true)
+        assertTrue("o repost com vídeo tem que anexar", d is RepostGuard.Decision.AttachImage)
     }
 
     @Test

@@ -29,6 +29,14 @@
             android:scaleType="centerCrop"
             android:visibility="gone" />
 
+        <VideoView
+            android:id="@+id/videoAttachment"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="6dp"
+            android:contentDescription="Vídeo da mensagem"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/tvText"
             android:layout_width="match_parent"
@@ -75,6 +83,79 @@
                 android:padding="7dp"
                 android:src="@android:drawable/ic_media_play"
                 app:tint="@color/wa_primary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/mediaControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnSeekBack"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:contentDescription="Voltar 10 segundos"
+                android:drawableTop="@drawable/ic_seek_back"
+                android:drawableTint="@color/wa_primary"
+                android:gravity="center"
+                android:text=""
+                android:textAllCaps="false"
+                android:textColor="@color/wa_primary" />
+
+            <Button
+                android:id="@+id/btnMediaPlay"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:text="▶"
+                android:textAllCaps="false"
+                android:textColor="@color/wa_primary" />
+
+            <Button
+                android:id="@+id/btnMediaPause"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:text="Ⅱ"
+                android:textAllCaps="false"
+                android:textColor="@color/wa_primary" />
+
+            <Button
+                android:id="@+id/btnMediaStop"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:text="■"
+                android:textAllCaps="false"
+                android:textColor="@color/wa_primary" />
+
+            <Button
+                android:id="@+id/btnSeekForward"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:contentDescription="Avançar 10 segundos"
+                android:drawableTop="@drawable/ic_seek_forward"
+                android:drawableTint="@color/wa_primary"
+                android:gravity="center"
+                android:text=""
+                android:textAllCaps="false"
+                android:textColor="@color/wa_primary" />
         </LinearLayout>
     </LinearLayout>
 </androidx.cardview.widget.CardView>

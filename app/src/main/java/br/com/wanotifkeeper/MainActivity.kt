@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: NotifAdapter
     private val db by lazy { NotifDatabase.get(this) }
+    private val conversationNaming: ConversationNaming = ConversationIdentity
     private val audio by lazy { AudioArbiter.get(applicationContext) }
     private val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
 
@@ -113,6 +114,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnReadMode.setOnClickListener {
+            // Uma cerca GPS explícita é avaliada primeiro. Seu toque só inverte
+            // a autorização enquanto esta mesma cerca for a cerca atual.
+            val geofenceAllowed = TtsLocationPolicy.toggleCurrentGeofenceAuthorization(this)
+            if (geofenceAllowed != null) {
+                renderReadMode()
+                Toast.makeText(
+                    this,
+                    if (geofenceAllowed) "Leitura automática ligada nesta localização" else "Leitura automática silenciada nesta localização",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
             val enabled = ManualReadMode.toggle()
             renderReadMode()
             Toast.makeText(
@@ -176,13 +190,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderReadMode() {
-        val enabled = ManualReadMode.isEnabled()
+        val geofenceAllowed = TtsLocationPolicy.currentGeofenceAuthorization(this)
+        val enabled = geofenceAllowed ?: ManualReadMode.isEnabled()
         binding.btnReadMode.alpha = 1f
         binding.btnReadMode.setColorFilter(Color.parseColor(if (enabled) READ_MODE_ON else READ_MODE_OFF))
-        binding.btnReadMode.contentDescription = if (enabled) {
-            "Desativar leitura automática quando parado"
-        } else {
-            "Ativar leitura automática mesmo parado"
+        binding.btnReadMode.contentDescription = when (geofenceAllowed) {
+            true -> "Silenciar leitura automática nesta localização"
+            false -> "Ativar leitura automática nesta localização"
+            null -> if (enabled) {
+                "Desativar leitura automática quando parado"
+            } else {
+                "Ativar leitura automática mesmo parado"
+            }
         }
     }
 
@@ -264,11 +283,11 @@ class MainActivity : AppCompatActivity() {
                 // A home representa conversas, não mensagens: históricos importados ficam
                 // no contexto da entidade; conversas reais agrupam por título legado + chave
                 // técnica quando ela existe, juntando rows antigas sem conversationKey.
-                val conversations = ConversationIdentity.conversationBuckets(list)
+                val conversations = conversationNaming.conversationBuckets(list)
                     .mapNotNull { items ->
                         val newest = items.maxByOrNull { it.timestamp } ?: return@mapNotNull null
                         newest.copy(
-                            sender = ConversationIdentity.canonicalSender(
+                            sender = conversationNaming.canonicalSender(
                                 newest.sender,
                                 newest.packageName
                             )

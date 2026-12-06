@@ -1,5 +1,7 @@
 package br.com.wanotifkeeper
 
+import java.security.MessageDigest
+
 /**
  * Evita que estados transitórios do WhatsApp dominem a leitura em voz alta.
  *
@@ -18,15 +20,21 @@ class AnnouncementGuard(
     @Synchronized
     fun shouldAnnounce(
         packageName: String,
-        notificationKey: String,
         sender: String,
         text: String,
-        now: Long
+        now: Long,
+        messageTimestamp: Long? = null
     ): Boolean {
         purge(now)
         val kind = semanticKind(text) ?: return true
         val ttl = if (kind == "sending") sendingTtlMs else locationTtlMs
-        val key = "$packageName|$notificationKey|$sender|$kind"
+        // A StatusBarNotification key is not a message identity: WhatsApp can create a
+        // different key each time it republishes a long-running sending/location state.
+        // Prefer the MessagingStyle timestamp when available. Without it, the semantic
+        // state is the only stable identity exposed by these transient notifications;
+        // the TTL prevents a later, independent operation from being suppressed forever.
+        val messageIdentity = messageTimestamp?.takeIf { it > 0L }?.toString() ?: kind
+        val key = fingerprint("$packageName|$sender|$kind|$messageIdentity")
         val previous = seen[key]
         if (previous != null && now - previous.at <= previous.ttl) return false
 
@@ -60,8 +68,16 @@ class AnnouncementGuard(
         const val LOCATION_TTL_MS = 10 * 60_000L
         private const val MAX_ENTRIES = 300
 
+        /**
+         * Rótulos de progresso do WhatsApp. Além de `Sending…`, versões recentes alternam
+         * entre, por exemplo, `Sending video to <group>` e `Enviando 1 vídeo`; ambos são a
+         * mesma operação transitória e não mensagens que alguém escreveu na conversa.
+         */
         private val SENDING = Regex(
-            "^(sending|enviando|enviando mensagem|enviando archivo|enviando arquivo)[.! ]*$",
+            "^(?:" +
+                "sending(?:\\s+(?:\\d+\\s+)?(?:message|file|audio|video|image|photo|document|media)(?:\\s+to\\s+.+)?)?" +
+                "|enviando(?:\\s+(?:\\d+\\s+)?(?:um\\s+|uma\\s+)?(?:mensagem|archivo|arquivo|audio|áudio|video|vídeo|image|imagem|photo|foto|document|documento|media|mídia|midia)(?:\\s+(?:para|ao|à)\\s+.+)?)?" +
+                ")[.! ]*$",
             RegexOption.IGNORE_CASE
         )
         private val LOCATION = Regex(
@@ -69,5 +85,11 @@ class AnnouncementGuard(
                 "ubicación|ubicacion|ubicación en tiempo real)\\b",
             RegexOption.IGNORE_CASE
         )
+
+        private fun fingerprint(value: String): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(value.toByteArray(Charsets.UTF_8))
+            return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
     }
 }

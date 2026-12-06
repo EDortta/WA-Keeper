@@ -8,8 +8,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.MediaController
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import com.google.android.material.button.MaterialButton
@@ -30,6 +32,7 @@ class ConversationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityConversationBinding
     private val audio by lazy { AudioArbiter.get(applicationContext) }
+    private val conversationNaming: ConversationNaming = ConversationIdentity
     private val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,6 +107,9 @@ class ConversationActivity : AppCompatActivity() {
             },
             onSpeak = { item -> audio.speakText(item.text) },
             onPlayAudio = { item -> item.audioPath?.let(audio::play) },
+            onPauseAudio = { audio.pauseFile() },
+            onStopAudio = { audio.stopFile() },
+            onSeekAudio = { delta -> audio.seekFileBy(delta) },
             onTranscribe = { item ->
                 lifecycleScope.launch {
                     val result = AudioTranscriptionManager.transcribe(
@@ -136,7 +142,7 @@ class ConversationActivity : AppCompatActivity() {
                     val messages = allMessages
                         .asSequence()
                         .filter {
-                            ConversationIdentity.sameConversation(
+                            conversationNaming.sameConversation(
                                 item = it,
                                 packageName = pkg,
                                 sender = sender,
@@ -222,6 +228,9 @@ private class ConversationMessageAdapter(
     private val onOpen: (NotifEntity) -> Unit,
     private val onSpeak: (NotifEntity) -> Unit,
     private val onPlayAudio: (NotifEntity) -> Unit,
+    private val onPauseAudio: () -> Unit,
+    private val onStopAudio: () -> Unit,
+    private val onSeekAudio: (Int) -> Unit,
     private val onTranscribe: (NotifEntity) -> Unit
 ) : ListAdapter<NotifEntity, ConversationMessageAdapter.VH>(DIFF) {
 
@@ -229,8 +238,15 @@ private class ConversationMessageAdapter(
         val text: TextView = card.findViewById(R.id.tvText)
         val time: TextView = card.findViewById(R.id.tvTime)
         val image: ImageView = card.findViewById(R.id.imgAttachment)
+        val video: VideoView = card.findViewById(R.id.videoAttachment)
         val transcribe: MaterialButton = card.findViewById(R.id.btnTranscribe)
         val play: ImageView = card.findViewById(R.id.btnPlay)
+        val mediaControls: View = card.findViewById(R.id.mediaControls)
+        val seekBack: View = card.findViewById(R.id.btnSeekBack)
+        val mediaPlay: View = card.findViewById(R.id.btnMediaPlay)
+        val mediaPause: View = card.findViewById(R.id.btnMediaPause)
+        val mediaStop: View = card.findViewById(R.id.btnMediaStop)
+        val seekForward: View = card.findViewById(R.id.btnSeekForward)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -254,6 +270,23 @@ private class ConversationMessageAdapter(
             holder.image.visibility = View.GONE
         }
 
+        val videoFile = item.videoPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
+        if (videoFile != null) {
+            holder.video.setMediaController(MediaController(holder.card.context))
+            holder.video.setOnPreparedListener { player ->
+                player.isLooping = false
+                // VideoView só desenha um quadro depois de avançar o player; não iniciar
+                // automaticamente, mas deixar o primeiro quadro visível no cartão.
+                player.seekTo(1)
+            }
+            holder.video.setVideoPath(videoFile.absolutePath)
+            holder.video.visibility = View.VISIBLE
+        } else {
+            holder.video.stopPlayback()
+            holder.video.setOnPreparedListener(null)
+            holder.video.visibility = View.GONE
+        }
+
         val isAudio = item.audioPath?.let(::File)?.exists() == true
         holder.transcribe.visibility = if (isAudio) View.VISIBLE else View.GONE
         holder.transcribe.text = if (item.transcript.isNullOrBlank()) "Transcrever" else "Transcrever novamente"
@@ -261,15 +294,42 @@ private class ConversationMessageAdapter(
             onTranscribe(item)
         }
 
-        holder.play.visibility = View.VISIBLE
+        val isVideo = videoFile != null
+        val isMedia = isAudio || isVideo
+        holder.play.visibility = if (isMedia) View.GONE else View.VISIBLE
+        holder.mediaControls.visibility = if (isMedia) View.VISIBLE else View.GONE
         holder.play.contentDescription = if (isAudio) "Tocar áudio" else "Ouvir mensagem"
-        holder.play.setOnClickListener {
-            if (isAudio) onPlayAudio(item) else onSpeak(item)
+        holder.play.setOnClickListener { onSpeak(item) }
+        holder.seekBack.setOnClickListener {
+            if (isAudio) onSeekAudio(-MEDIA_SEEK_MS)
+            else holder.video.seekTo((holder.video.currentPosition - MEDIA_SEEK_MS).coerceAtLeast(0))
+        }
+        holder.mediaPlay.setOnClickListener {
+            if (isAudio) onPlayAudio(item) else holder.video.start()
+        }
+        holder.mediaPause.setOnClickListener {
+            if (isAudio) onPauseAudio() else holder.video.pause()
+        }
+        holder.mediaStop.setOnClickListener {
+            if (isAudio) onStopAudio()
+            else {
+                holder.video.stopPlayback()
+                holder.video.setVideoPath(videoFile!!.absolutePath)
+            }
+        }
+        holder.seekForward.setOnClickListener {
+            if (isAudio) onSeekAudio(MEDIA_SEEK_MS)
+            else holder.video.seekTo(
+                (holder.video.currentPosition + MEDIA_SEEK_MS)
+                    .coerceAtMost(holder.video.duration)
+            )
         }
         holder.card.setOnClickListener { onOpen(item) }
     }
 
     companion object {
+        private const val MEDIA_SEEK_MS = 10_000
+
         val DIFF = object : DiffUtil.ItemCallback<NotifEntity>() {
             override fun areItemsTheSame(a: NotifEntity, b: NotifEntity) = a.id == b.id
             override fun areContentsTheSame(a: NotifEntity, b: NotifEntity) = a == b

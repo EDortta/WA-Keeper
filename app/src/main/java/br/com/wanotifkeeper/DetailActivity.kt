@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
 import android.webkit.MimeTypeMap
+import android.widget.MediaController
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -79,11 +80,48 @@ class DetailActivity : AppCompatActivity() {
         binding.imgAttachment.visibility = if (bmp != null) View.VISIBLE else View.GONE
         if (bmp != null) binding.imgAttachment.setImageBitmap(bmp)
 
+        val videoFile = item.videoPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
+        binding.videoAttachment.visibility = if (videoFile != null) View.VISIBLE else View.GONE
+        binding.videoControls.visibility = if (videoFile != null) View.VISIBLE else View.GONE
+        if (videoFile != null) {
+            binding.videoAttachment.setMediaController(MediaController(this))
+            binding.videoAttachment.setOnPreparedListener { player ->
+                player.isLooping = false
+                player.seekTo(1)
+            }
+            binding.videoAttachment.setVideoPath(videoFile.absolutePath)
+            binding.btnVideoPlay.setOnClickListener { binding.videoAttachment.start() }
+            binding.btnVideoPause.setOnClickListener { binding.videoAttachment.pause() }
+            binding.btnVideoStop.setOnClickListener {
+                binding.videoAttachment.stopPlayback()
+                binding.videoAttachment.setVideoPath(videoFile.absolutePath)
+            }
+            binding.btnVideoSeekBack.setOnClickListener {
+                binding.videoAttachment.seekTo(
+                    (binding.videoAttachment.currentPosition - MEDIA_SEEK_MS).coerceAtLeast(0)
+                )
+            }
+            binding.btnVideoSeekForward.setOnClickListener {
+                binding.videoAttachment.seekTo(
+                    (binding.videoAttachment.currentPosition + MEDIA_SEEK_MS)
+                        .coerceAtMost(binding.videoAttachment.duration)
+                )
+            }
+        } else {
+            binding.videoAttachment.stopPlayback()
+            binding.videoControls.visibility = View.GONE
+            binding.btnVideoPlay.setOnClickListener(null)
+            binding.btnVideoPause.setOnClickListener(null)
+            binding.btnVideoStop.setOnClickListener(null)
+            binding.btnVideoSeekBack.setOnClickListener(null)
+            binding.btnVideoSeekForward.setOnClickListener(null)
+        }
+
         val expectsImage = MediaHints.looksLikeImageMessage(item.text, isGroup = true)
         binding.tvNoImage.visibility =
             if (bmp == null && expectsImage) View.VISIBLE else View.GONE
 
-        val shareableFile = imageFile ?: originalAudio
+        val shareableFile = imageFile ?: videoFile ?: originalAudio
         binding.btnShareAttachment.visibility =
             if (shareableFile != null) View.VISIBLE else View.GONE
         binding.btnShareAttachment.setOnClickListener {
@@ -98,6 +136,8 @@ class DetailActivity : AppCompatActivity() {
             binding.btnPlayAudio.isEnabled = hasAudio
             binding.btnPauseAudio.isEnabled = hasAudio
             binding.btnStopAudio.isEnabled = hasAudio
+            binding.btnSeekBackAudio.isEnabled = hasAudio
+            binding.btnSeekForwardAudio.isEnabled = hasAudio
             binding.btnTranscribeAudio.isEnabled = hasAudio
 
             if (hasAudio) {
@@ -108,6 +148,8 @@ class DetailActivity : AppCompatActivity() {
                 }
                 binding.btnPauseAudio.setOnClickListener { audio.pauseFile() }
                 binding.btnStopAudio.setOnClickListener { audio.stopFile() }
+                binding.btnSeekBackAudio.setOnClickListener { audio.seekFileBy(-MEDIA_SEEK_MS) }
+                binding.btnSeekForwardAudio.setOnClickListener { audio.seekFileBy(MEDIA_SEEK_MS) }
 
                 binding.btnTranscribeAudio.setOnClickListener {
                     transcribe(item.id, ACTIVE_TRANSCRIPTION_METHOD)
@@ -116,6 +158,8 @@ class DetailActivity : AppCompatActivity() {
                 binding.btnPlayAudio.setOnClickListener(null)
                 binding.btnPauseAudio.setOnClickListener(null)
                 binding.btnStopAudio.setOnClickListener(null)
+                binding.btnSeekBackAudio.setOnClickListener(null)
+                binding.btnSeekForwardAudio.setOnClickListener(null)
                 binding.btnTranscribeAudio.setOnClickListener(null)
             }
 
@@ -315,6 +359,7 @@ class DetailActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_ID = "notif_id"
         private const val MAX_IMAGE_PX = 2048
+        private const val MEDIA_SEEK_MS = 10_000
         private val ACTIVE_TRANSCRIPTION_METHOD = TranscriptionMethod.BASE_INT8
     }
 }

@@ -66,6 +66,82 @@
                         android:scaleType="fitCenter"
                         android:visibility="gone" />
 
+                    <VideoView
+                        android:id="@+id/videoAttachment"
+                        android:layout_width="match_parent"
+                        android:layout_height="260dp"
+                        android:layout_marginTop="14dp"
+                        android:contentDescription="Vídeo da mensagem"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/videoControls"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <Button
+                            android:id="@+id/btnVideoSeekBack"
+                            style="?android:attr/borderlessButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="Voltar 10 segundos no vídeo"
+                            android:drawableTop="@drawable/ic_seek_back"
+                            android:drawableTint="@color/wa_primary"
+                            android:gravity="center"
+                            android:text=""
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+
+                        <Button
+                            android:id="@+id/btnVideoPlay"
+                            style="?android:attr/borderlessButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="▶"
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+
+                        <Button
+                            android:id="@+id/btnVideoPause"
+                            style="?android:attr/borderlessButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="Ⅱ"
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+
+                        <Button
+                            android:id="@+id/btnVideoStop"
+                            style="?android:attr/borderlessButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:text="■"
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+
+                        <Button
+                            android:id="@+id/btnVideoSeekForward"
+                            style="?android:attr/borderlessButtonStyle"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:contentDescription="Avançar 10 segundos no vídeo"
+                            android:drawableTop="@drawable/ic_seek_forward"
+                            android:drawableTint="@color/wa_primary"
+                            android:gravity="center"
+                            android:text=""
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+                    </LinearLayout>
+
                     <TextView
                         android:id="@+id/tvNoImage"
                         android:layout_width="match_parent"
@@ -112,6 +188,20 @@
                         android:visibility="gone">
 
                         <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSeekBackAudio"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:contentDescription="Voltar 10 segundos no áudio"
+                            app:icon="@drawable/ic_seek_back"
+                            app:iconTint="@color/wa_primary"
+                            android:text=""
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
+
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnPlayAudio"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
@@ -154,6 +244,21 @@
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
                             app:iconTint="@color/wa_primary" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSeekForwardAudio"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:minWidth="0dp"
+                            android:contentDescription="Avançar 10 segundos no áudio"
+                            app:icon="@drawable/ic_seek_forward"
+                            app:iconTint="@color/wa_primary"
+                            android:text=""
+                            android:textAllCaps="false"
+                            android:textColor="@color/wa_primary" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton

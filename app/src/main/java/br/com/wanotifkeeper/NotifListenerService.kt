@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 class NotifListenerService : NotificationListenerService() {
@@ -36,6 +37,8 @@ class NotifListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "WAK-ReplyAction"
+        /** Dados de diagnóstico de reposts, sempre com identificadores e conteúdo em hash. */
+        private const val TAG_NOTIFICATION_TRACE = "WAK-NotifTrace"
         private const val TAG_AUDIO_CAPTURE = "WAK-AudioCapture"
         private const val TAG_VOICE_GATE = "WAK-VoiceGate"
         private const val DEDUP_WINDOW_MS = 2000L
@@ -139,7 +142,7 @@ class NotifListenerService : NotificationListenerService() {
 
     private suspend fun imagePathFromNotification(
         picture: Bitmap?,
-        messageImage: NotificationImage?,
+        messageImage: NotificationMedia?,
         postTime: Long
     ): String? {
         picture?.let { bmp -> savePicture(bmp, postTime)?.let { return it } }
@@ -154,6 +157,13 @@ class NotifListenerService : NotificationListenerService() {
         return null
     }
 
+    private suspend fun videoPathFromNotification(
+        messageVideo: NotificationMedia?,
+        postTime: Long
+    ): String? = messageVideo?.let {
+        MediaVault.captureVideoUri(applicationContext, it.uri, it.mimeType, postTime)
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         Prefs.registerChangeListener(applicationContext, voicePrefsListener)
@@ -162,7 +172,10 @@ class NotifListenerService : NotificationListenerService() {
         } else {
             motion.start()
             callDetector.start(scope)
-            scope.launch { runPurge() }
+            scope.launch {
+                repairMissingVideos()
+                runPurge()
+            }
         }
         scope.launch { runVoiceGateLoop() }
     }
@@ -227,19 +240,34 @@ class NotifListenerService : NotificationListenerService() {
             extras.getParcelable(Notification.EXTRA_PICTURE) as? Bitmap
         }.getOrNull()
 
-        val messageImage = extractMessagingStyleImage(sbn.notification, sbn.postTime)
+        val messageMedia = extractMessagingStyleMedia(sbn.notification, sbn.postTime)
+        val messageImage = messageMedia?.takeIf { it.mimeType?.startsWith("image/", ignoreCase = true) == true }
+        val messageVideo = messageMedia?.takeIf { it.mimeType?.startsWith("video/", ignoreCase = true) == true }
         val isGroup = extras.getBoolean("android.isGroupConversation", false)
         val isImage = picture != null || messageImage != null ||
             MediaVault.looksLikeImageMessage(text, isGroup)
+        val isVideo = messageVideo != null || MediaHints.looksLikeVideoMessage(text, isGroup)
         val isVoice = MediaVault.looksLikeVoiceMessage(text)
+        val messageTimestamp = lastMessageTimestamp(sbn.notification)
+        val transientNotificationKey = transientProgressNotificationKey(sbn, messageTimestamp)
 
         val decision = repostGuard.classify(
             packageName = sbn.packageName,
             sender = title,
             text = text.trim(),
-            messageTime = lastMessageTimestamp(sbn.notification),
+            messageTime = messageTimestamp,
             hasImageContent = picture != null || messageImage != null,
-            now = System.currentTimeMillis()
+            hasVideoContent = messageVideo != null,
+            now = System.currentTimeMillis(),
+            transientNotificationKey = transientNotificationKey
+        )
+        traceNotificationRepost(
+            sbn = sbn,
+            sender = title,
+            text = text.trim(),
+            messageTimestamp = messageTimestamp,
+            messageMedia = messageMedia,
+            decision = decision
         )
         val record = when (decision) {
             is RepostGuard.Decision.Drop -> return
@@ -249,8 +277,13 @@ class NotifListenerService : NotificationListenerService() {
                         decision.record.rowId.await()
                     } ?: return@launch
                     val path = imagePathFromNotification(picture, messageImage, sbn.postTime)
+                    val videoPath = videoPathFromNotification(messageVideo, sbn.postTime)
                     if (path != null) {
                         NotifDatabase.get(applicationContext).dao().setImagePath(rowId, path)
+                    } else if (videoPath != null) {
+                        NotifDatabase.get(applicationContext).dao().setVideoPath(rowId, videoPath)
+                    } else if (messageVideo != null) {
+                        captureVideo(rowId, sbn.packageName, sbn.postTime)
                     } else {
                         captureImage(rowId, sbn.packageName, sbn.postTime)
                     }
@@ -262,14 +295,18 @@ class NotifListenerService : NotificationListenerService() {
 
         // O modo manual permite explicitamente a leitura automática mesmo parado; a preferência
         // por conta continua sendo respeitada. O botão PLAY individual não passa por esta regra.
-        val playbackAllowed = motion.isInMotion() || ManualReadMode.isEnabled()
+        val playbackAllowed = TtsLocationPolicy.playbackAllowed(
+            applicationContext,
+            motion = motion.isInMotion(),
+            manual = ManualReadMode.isEnabled()
+        )
         if (!isVoice && Prefs.isTtsEnabled(applicationContext, sbn.packageName) && playbackAllowed) {
             val announce = announcementGuard.shouldAnnounce(
                 packageName = sbn.packageName,
-                notificationKey = sbn.key,
                 sender = title,
                 text = text.trim(),
-                now = System.currentTimeMillis()
+                now = System.currentTimeMillis(),
+                messageTimestamp = messageTimestamp
             )
             if (announce) {
                 val mode = Prefs.ttsMessageMode(applicationContext, sbn.packageName, title)
@@ -305,6 +342,7 @@ class NotifListenerService : NotificationListenerService() {
 
         scope.launch {
             val imagePath = imagePathFromNotification(picture, messageImage, sbn.postTime)
+            val videoPath = videoPathFromNotification(messageVideo, sbn.postTime)
 
             val db = NotifDatabase.get(applicationContext)
             val rowId = db.dao().insert(
@@ -314,6 +352,7 @@ class NotifListenerService : NotificationListenerService() {
                     timestamp = sbn.postTime,
                     packageName = sbn.packageName,
                     imagePath = imagePath,
+                    videoPath = videoPath,
                     conversationKey = conversationKey
                 )
             )
@@ -357,6 +396,9 @@ class NotifListenerService : NotificationListenerService() {
             val imageJob = if (imagePath == null && isImage) {
                 scope.launch { captureImage(rowId, sbn.packageName, sbn.postTime) }
             } else null
+            val videoJob = if (videoPath == null && isVideo) {
+                scope.launch { captureVideo(rowId, sbn.packageName, sbn.postTime) }
+            } else null
 
             runCatching { ScheduledMessageTrigger.onIncoming(applicationContext, sbn, title) }
 
@@ -367,6 +409,7 @@ class NotifListenerService : NotificationListenerService() {
                 captureAudio(rowId, sbn.packageName, title, sbn.postTime)
             }
             imageJob?.join()
+            videoJob?.join()
             if (shouldDriveBackup) {
                 runCatching { DriveBackupStore.backupMessage(applicationContext, rowId) }
             }
@@ -375,7 +418,10 @@ class NotifListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.packageName in watchedPackages) ReplyActionRegistry.forget(sbn.key)
+        if (sbn.packageName in watchedPackages) {
+            repostGuard.forgetTransientNotification(sbn.packageName, sbn.key)
+            ReplyActionRegistry.forget(sbn.key)
+        }
     }
 
     private fun cacheReplyAction(sbn: StatusBarNotification, sender: String) {
@@ -388,6 +434,62 @@ class NotifListenerService : NotificationListenerService() {
         android.util.Log.d(TAG, "Reply action cached for ${sbn.packageName}|$sender (key=$resultKey)")
     }
 
+    /**
+     * Evidência sanitizada para comparar reposts reais no aparelho. Nunca escrever conteúdo,
+     * nomes, URIs ou [StatusBarNotification.key] em claro: estes campos podem conter dados
+     * privados. Os hashes curtos permitem correlacionar as atualizações no mesmo logcat.
+     */
+    private fun traceNotificationRepost(
+        sbn: StatusBarNotification,
+        sender: String,
+        text: String,
+        messageTimestamp: Long?,
+        messageMedia: NotificationMedia?,
+        decision: RepostGuard.Decision
+    ) {
+        val notification = sbn.notification
+        val messageCount = runCatching {
+            @Suppress("DEPRECATION")
+            notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.size ?: 0
+        }.getOrDefault(-1)
+        val decisionName = when (decision) {
+            is RepostGuard.Decision.New -> "new"
+            is RepostGuard.Decision.Drop -> "drop"
+            is RepostGuard.Decision.AttachImage -> "attach_media"
+        }
+        android.util.Log.i(
+            TAG_NOTIFICATION_TRACE,
+            "event=posted pkg=${sbn.packageName}" +
+                " sbn=${traceHash(sbn.key)} id=${sbn.id} channel=${notification.channelId ?: "none"}" +
+                " group=${traceHash(sbn.groupKey ?: "")}" +
+                " post=${sbn.postTime} sender=${traceHash(sender)} text=${traceHash(text)}" +
+                " messages=$messageCount lastMessageTs=${messageTimestamp ?: 0L}" +
+                " mediaMime=${messageMedia?.mimeType ?: "none"}" +
+                " mediaUri=${messageMedia?.uri?.toString()?.let(::traceHash) ?: "none"}" +
+                " decision=$decisionName"
+        )
+    }
+
+    private fun traceHash(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        .take(12)
+
+    /**
+     * Progresso de envio não representa uma mensagem da conversa: no A15, o WhatsApp atualiza
+     * a mesma notificação `sending_media` com rótulos localizados diferentes e sem
+     * MessagingStyle. Só esse formato pode usar [StatusBarNotification.key] como identidade,
+     * pois uma notificação de conversa reutiliza a chave para várias mensagens legítimas.
+     */
+    private fun transientProgressNotificationKey(
+        sbn: StatusBarNotification,
+        messageTimestamp: Long?
+    ): String? {
+        if (messageTimestamp != null) return null
+        if (sbn.notification.category != Notification.CATEGORY_PROGRESS) return null
+        return sbn.key.takeIf { it.isNotBlank() }
+    }
+
     private fun lastMessageTimestamp(notification: Notification): Long? = runCatching {
         @Suppress("DEPRECATION")
         val bundles = notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES)
@@ -396,17 +498,20 @@ class NotifListenerService : NotificationListenerService() {
             .lastOrNull()?.timestamp?.takeIf { it > 0L }
     }.getOrNull()
 
-    private fun extractMessagingStyleImage(notification: Notification, postTime: Long): NotificationImage? = runCatching {
+    private fun extractMessagingStyleMedia(notification: Notification, postTime: Long): NotificationMedia? = runCatching {
         @Suppress("DEPRECATION")
         val bundles = notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
         val last = Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles)
             .lastOrNull() ?: return null
         val uri = last.dataUri ?: return null
-        if (last.dataMimeType?.startsWith("image/", ignoreCase = true) != true) return null
+        val mimeType = last.dataMimeType ?: return null
+        if (!mimeType.startsWith("image/", ignoreCase = true) &&
+            !mimeType.startsWith("video/", ignoreCase = true)
+        ) return null
         if (last.timestamp > 0L && kotlin.math.abs(postTime - last.timestamp) > MESSAGE_TS_TOLERANCE_MS) {
             return null
         }
-        NotificationImage(uri, last.dataMimeType)
+        NotificationMedia(uri, mimeType)
     }.getOrNull()
 
     private suspend fun captureImage(rowId: Long, pkg: String, postTime: Long) {
@@ -416,6 +521,26 @@ class NotifListenerService : NotificationListenerService() {
             NotifDatabase.get(applicationContext).dao().setImagePath(rowId, path)
             return
         }
+    }
+
+    private suspend fun captureVideo(rowId: Long, pkg: String, postTime: Long) {
+        for (wait in MediaVault.IMAGE_RETRY_DELAYS_MS) {
+            delay(wait)
+            val path = MediaVault.captureLatestVideo(applicationContext, pkg, postTime) ?: continue
+            NotifDatabase.get(applicationContext).dao().setVideoPath(rowId, path)
+            return
+        }
+    }
+
+    /** Recupera vídeos recebidos antes de o suporte a vídeo estar instalado. */
+    private suspend fun repairMissingVideos() {
+        val dao = NotifDatabase.get(applicationContext).dao()
+        dao.getAll()
+            .asSequence()
+            .filter { it.videoPath == null && MediaHints.looksLikeVideoMessage(it.text) }
+            .forEach { item ->
+                captureVideo(item.id, item.packageName, item.timestamp)
+            }
     }
 
     private suspend fun captureAudio(
@@ -614,7 +739,7 @@ class NotifListenerService : NotificationListenerService() {
         runCatching { Retention.purge(applicationContext, now) }
     }
 
-    private data class NotificationImage(
+    private data class NotificationMedia(
         val uri: Uri,
         val mimeType: String?
     )

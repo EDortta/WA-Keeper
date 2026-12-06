@@ -25,6 +25,11 @@ object MediaHints {
         RegexOption.IGNORE_CASE
     )
 
+    private val VIDEO_LABEL = Regex(
+        "(?iu)(🎥|📹)?\\s*(enviou\\s+(um\\s+)?)?(\\d+[\\s\\u00A0]+)?" +
+            "(vídeos?|videos?)(\\s*\\(\\d{1,2}:\\d{2}\\))?"
+    )
+
     /**
      * O emoji de foto **no início** do texto. Ancorado de propósito: o WhatsApp põe o emoji
      * como prefixo do rótulo, então "📷 Foto" casa e "comprei uma câmera nova 📸" — emoji
@@ -64,6 +69,13 @@ object MediaHints {
     private val INVISIBLE = charArrayOf('\u200E', '\u200F', '\u202A', '\u202C', '\uFEFF')
 
     fun looksLikeVoiceMessage(text: String): Boolean = VOICE_HINT.containsMatchIn(text)
+
+    /** Rótulo de vídeo recebido quando o WhatsApp não fornece a mídia na notificação. */
+    fun looksLikeVideoMessage(text: String, isGroup: Boolean = false): Boolean {
+        val normalized = normalize(text)
+        val body = if (isGroup) stripSenderPrefix(normalized) else normalized
+        return VIDEO_LABEL.matches(body)
+    }
 
     /** O texto já começa com o emoji de mídia que o WhatsApp põe no rótulo. */
     fun startsWithImageEmoji(text: String): Boolean =

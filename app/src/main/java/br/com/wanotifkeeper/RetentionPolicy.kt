@@ -53,6 +53,7 @@ object Retention {
         )
 
         sweepOrphanImages(ctx, dao.allImagePaths().toSet(), now)
+        sweepOrphanVideos(ctx, dao.allVideoPaths().toSet(), now)
         sweepOrphanAudio(ctx, dao.allAudioPaths().toSet(), now)
         return before - dao.count()
     }
@@ -78,6 +79,12 @@ object Retention {
     /** Apaga áudios copiados que não são mais referenciados por nenhuma linha. */
     private fun sweepOrphanAudio(ctx: Context, referenced: Set<String>, now: Long) {
         MediaVault.audioDir(ctx).listFiles()?.forEach { f ->
+            if (f.absolutePath !in referenced && isSweepable(f, now)) f.delete()
+        }
+    }
+
+    private fun sweepOrphanVideos(ctx: Context, referenced: Set<String>, now: Long) {
+        MediaVault.videoDir(ctx).listFiles()?.forEach { f ->
             if (f.absolutePath !in referenced && isSweepable(f, now)) f.delete()
         }
     }

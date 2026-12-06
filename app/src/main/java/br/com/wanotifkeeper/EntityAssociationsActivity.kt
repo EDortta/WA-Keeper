@@ -43,6 +43,8 @@ class EntityAssociationsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityEntityAssociationsBinding
     private val db by lazy { NotifDatabase.get(this) }
     private val memory by lazy { MemoryRepository(this) }
+    private val entities: EntityCatalog by lazy { memory }
+    private val entityLinks: EntityLinks by lazy { memory }
     private var entityId: Long = 0L
 
     private val allCandidates = mutableListOf<AssociationCandidate>()
@@ -122,10 +124,10 @@ class EntityAssociationsActivity : AppCompatActivity() {
     }
 
     private suspend fun reloadCandidates() {
-        val entity = db.memory().entityById(entityId)
+        val entity = entities.entityById(entityId)
         binding.tvEntityName.text = entity?.name ?: "Entidade"
 
-        val links = db.memory().linksForEntity(entityId)
+        val links = entities.linksForEntity(entityId)
         selectedKeys.clear()
 
         val conversations = withContext(Dispatchers.IO) {
@@ -272,16 +274,14 @@ class EntityAssociationsActivity : AppCompatActivity() {
     }
 
     private fun applyFilter() {
-        val q = currentQuery.lowercase()
+        val q = currentQuery
         val filtered = allCandidates.filter { item ->
             val tabMatches = when (currentTab) {
                 1 -> item.kind == AssociationCandidate.Kind.CONVERSATION
                 2 -> item.kind == AssociationCandidate.Kind.CONTACT
                 else -> true
             }
-            val textMatches = q.isBlank() ||
-                item.title.lowercase().contains(q) ||
-                item.subtitle.lowercase().contains(q)
+            val textMatches = EntitySearch.matches(q, item.title, item.subtitle)
             tabMatches && textMatches
         }.sortedWith(
             compareBy<AssociationCandidate> { it.kind.ordinal }
@@ -299,7 +299,7 @@ class EntityAssociationsActivity : AppCompatActivity() {
 
     private fun saveAndFinish() {
         lifecycleScope.launch {
-            val existing = db.memory().linksForEntity(entityId)
+            val existing = entities.linksForEntity(entityId)
 
             for (candidate in allCandidates) {
                 val selected = selectedKeys.contains(candidate.key)
@@ -315,10 +315,10 @@ class EntityAssociationsActivity : AppCompatActivity() {
                     if (candidate.kind == AssociationCandidate.Kind.CONTACT) {
                         for (link in existingForCandidate) {
                             if (link.sender != candidate.sender) {
-                                db.memory().unlink(entityId, link.packageName, link.sender)
+                                entityLinks.unlink(entityId, link.packageName, link.sender)
                             }
                         }
-                        memory.linkConversation(
+                        entityLinks.linkConversation(
                             entityId,
                             candidate.packageName,
                             candidate.sender,
@@ -326,7 +326,7 @@ class EntityAssociationsActivity : AppCompatActivity() {
                         )
                     } else {
                         for (sender in candidate.memberSenders) {
-                            memory.linkConversation(
+                            entityLinks.linkConversation(
                                 entityId,
                                 candidate.packageName,
                                 sender,
@@ -336,7 +336,7 @@ class EntityAssociationsActivity : AppCompatActivity() {
                     }
                 } else {
                     for (link in existingForCandidate) {
-                        db.memory().unlink(entityId, link.packageName, link.sender)
+                        entityLinks.unlink(entityId, link.packageName, link.sender)
                     }
                 }
             }

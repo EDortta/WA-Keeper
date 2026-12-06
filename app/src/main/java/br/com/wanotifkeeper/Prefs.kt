@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Preferências simples do app (SharedPreferences).
@@ -35,6 +37,7 @@ object Prefs {
     private const val KEY_MANUAL_TIMER_MOTION_SEEN = "voice_manual_timer_motion_seen"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_SPEECH_PACK_MISSING = "voice_speech_pack_missing"
+    private const val KEY_TTS_LOCATION_PLACES = "tts_location_places"
     private const val KEY_SCHEDULE_RECIPIENT_PREFIX = "schedule_recipient_"
     const val KEY_BANK_MODE_ENABLED = "bank_mode_enabled"
 
@@ -70,6 +73,52 @@ object Prefs {
         isTtsEnabled(context, PKG_WHATSAPP) || isTtsEnabled(context, PKG_BUSINESS)
 
     enum class TtsMessageMode { FULL, NOTICE }
+
+    data class TtsLocationPlace(
+        val id: Long,
+        val name: String,
+        val latitude: Double,
+        val longitude: Double,
+        val radiusMeters: Float,
+        val mode: TtsLocationMode
+    )
+
+    enum class TtsLocationMode { AUTO, SILENT, ALWAYS, SELECTED }
+
+    fun ttsLocationPlaces(context: Context): List<TtsLocationPlace> {
+        val raw = prefs(context).getString(KEY_TTS_LOCATION_PLACES, null) ?: return emptyList()
+        return runCatching {
+            val json = JSONArray(raw)
+            (0 until json.length()).mapNotNull { index ->
+                val item = json.optJSONObject(index) ?: return@mapNotNull null
+                TtsLocationPlace(
+                    id = item.getLong("id"),
+                    name = item.getString("name"),
+                    latitude = item.getDouble("latitude"),
+                    longitude = item.getDouble("longitude"),
+                    radiusMeters = item.optDouble("radiusMeters", 150.0).toFloat(),
+                    mode = runCatching {
+                        TtsLocationMode.valueOf(item.optString("mode", TtsLocationMode.AUTO.name))
+                    }.getOrDefault(TtsLocationMode.AUTO)
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun setTtsLocationPlaces(context: Context, places: List<TtsLocationPlace>) {
+        val json = JSONArray()
+        places.forEach { place ->
+            json.put(JSONObject().apply {
+                put("id", place.id)
+                put("name", place.name)
+                put("latitude", place.latitude)
+                put("longitude", place.longitude)
+                put("radiusMeters", place.radiusMeters.toDouble())
+                put("mode", place.mode.name)
+            })
+        }
+        prefs(context).edit().putString(KEY_TTS_LOCATION_PLACES, json.toString()).apply()
+    }
 
     fun ttsMessageMode(context: Context, packageName: String, sender: String): TtsMessageMode {
         val key = KEY_TTS_MODE_PREFIX + packageName + "|" + sender.trim().lowercase()

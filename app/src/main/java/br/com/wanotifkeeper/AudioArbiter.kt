@@ -22,7 +22,11 @@ class AudioArbiter private constructor(context: Context) {
     private val lock = Any()
 
     private sealed class Output {
-        data class Speech(val parts: List<SpeechPart>, val manualKey: String? = null) : Output()
+        data class Speech(
+            val parts: List<SpeechPart>,
+            val manualKey: String? = null,
+            var recoveryAttempts: Int = 0
+        ) : Output()
         data class FileAudio(val path: String) : Output()
     }
 
@@ -86,10 +90,14 @@ class AudioArbiter private constructor(context: Context) {
         synchronized(lock) {
             val playingSame = (current as? Output.Speech)?.manualKey == key
             val duplicateTap = lastManualKey == key && now - lastManualTapAt < MANUAL_DEBOUNCE_MS
-            if (playingSame || duplicateTap) return
+            if (playingSame || duplicateTap) {
+                android.util.Log.d("WAK-Audio", "manual TTS ignored duplicate")
+                return
+            }
 
             lastManualKey = key
             lastManualTapAt = now
+            android.util.Log.i("WAK-Audio", "manual TTS requested chars=${text.length}")
             replaceWithManualSpeechLocked(Output.Speech(listOf(SpeechPart(text, NORMAL_VOLUME)), key))
         }
     }
@@ -128,6 +136,17 @@ class AudioArbiter private constructor(context: Context) {
         true
     }
 
+    fun seekFileBy(deltaMs: Int): Boolean = synchronized(lock) {
+        if (current !is Output.FileAudio || player == null || !playerPrepared) {
+            return@synchronized false
+        }
+        runCatching {
+            val target = (player!!.currentPosition + deltaMs)
+                .coerceIn(0, player!!.duration)
+            player!!.seekTo(target)
+        }.isSuccess
+    }
+
     fun isBusy(): Boolean = synchronized(lock) { current != null || queue.isNotEmpty() }
 
     fun pauseAll() {
@@ -141,6 +160,32 @@ class AudioArbiter private constructor(context: Context) {
             currentSpeechPart = 0
             microphoneActive = false
             abandonFocusLocked()
+        }
+    }
+
+    /**
+     * Recreates the TTS binder after Android tears down and rebinds the accessibility service.
+     * Some device security layers leave the process alive but invalidate the TTS engine during
+     * that transition. File playback is intentionally left untouched.
+     */
+    fun resetTextToSpeech() {
+        synchronized(lock) {
+            val speech = current as? Output.Speech
+            if (speech != null) {
+                currentToken++
+                speechSpeaking = false
+                queue.addFirst(speech)
+                current = null
+                currentSpeechPart = 0
+            }
+
+            runCatching { tts?.stop() }
+            runCatching { tts?.shutdown() }
+            tts = null
+            ttsReady = false
+            android.util.Log.i("WAK-Audio", "TTS reset after accessibility lifecycle transition")
+
+            if (!microphoneActive) resumeLocked()
         }
     }
 
@@ -185,6 +230,7 @@ class AudioArbiter private constructor(context: Context) {
         queue.clear()
         currentToken++
         speechSpeaking = false
+        speech.recoveryAttempts = 0
         runCatching { tts?.stop() }
         releasePlayerLocked()
         current = null
@@ -233,25 +279,49 @@ class AudioArbiter private constructor(context: Context) {
 
     private fun ensureTtsLocked() {
         if (tts != null) return
-        tts = TextToSpeech(appContext) { status ->
-            synchronized(lock) {
-                if (status != TextToSpeech.SUCCESS) {
-                    ttsReady = false
-                    failCurrentSpeechLocked()
-                    return@synchronized
+        val engine = TextToSpeech(appContext) { status ->
+            main.post {
+                synchronized(lock) {
+                    if (status != TextToSpeech.SUCCESS) {
+                        android.util.Log.e("WAK-Audio", "TTS init failed status=$status")
+                        recoverSpeechLocked("init status=$status")
+                        return@synchronized
+                    }
+
+                    val active = tts ?: return@synchronized
+                    runCatching {
+                        active.language = Locale.forLanguageTag("pt-BR")
+                        active.setAudioAttributes(audioAttributes)
+                        active.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) {
+                                synchronized(lock) {
+                                    (current as? Output.Speech)?.recoveryAttempts = 0
+                                }
+                            }
+
+                            override fun onDone(utteranceId: String?) = onTtsPartFinished(utteranceId)
+
+                            @Deprecated("Deprecated in Java")
+                            override fun onError(utteranceId: String?) {
+                                synchronized(lock) {
+                                    val expected = current is Output.Speech &&
+                                        utteranceId == "$currentToken:$currentSpeechPart"
+                                    if (expected) recoverSpeechLocked("utterance error")
+                                }
+                            }
+                        })
+                    }.onFailure {
+                        android.util.Log.e("WAK-Audio", "TTS configuration failed", it)
+                        recoverSpeechLocked("configuration failure")
+                        return@synchronized
+                    }
+                    ttsReady = true
+                    android.util.Log.i("WAK-Audio", "TTS ready")
+                    resumeLocked()
                 }
-                tts?.language = Locale.forLanguageTag("pt-BR")
-                tts?.setAudioAttributes(audioAttributes)
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
-                    override fun onDone(utteranceId: String?) = onTtsPartFinished(utteranceId)
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) = onTtsPartFinished(utteranceId)
-                })
-                ttsReady = true
-                resumeLocked()
             }
         }
+        tts = engine
     }
 
     private fun startSpeechPartLocked(speech: Output.Speech) {
@@ -270,11 +340,13 @@ class AudioArbiter private constructor(context: Context) {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, part.volume)
         }
         speechSpeaking = true
-        val result = tts?.speak(part.text, TextToSpeech.QUEUE_FLUSH, params, id)
-        if (result == TextToSpeech.ERROR) {
+        val result = runCatching {
+            tts?.speak(part.text, TextToSpeech.QUEUE_FLUSH, params, id)
+        }.getOrNull()
+        android.util.Log.d("WAK-Audio", "TTS speak result=${result ?: "null"} part=${currentSpeechPart + 1}/${speech.parts.size}")
+        if (result != TextToSpeech.SUCCESS) {
             speechSpeaking = false
-            currentSpeechPart++
-            startSpeechPartLocked(speech)
+            recoverSpeechLocked("speak result=${result ?: "null"}")
         }
     }
 
@@ -290,9 +362,45 @@ class AudioArbiter private constructor(context: Context) {
         }
     }
 
-    private fun failCurrentSpeechLocked() {
+    private fun recoverSpeechLocked(reason: String) {
         speechSpeaking = false
-        if (current is Output.Speech) finishCurrentLocked()
+        val speech = current as? Output.Speech
+        if (speech == null) {
+            resetTtsLocked(requeueCurrent = false)
+            return
+        }
+
+        if (speech.recoveryAttempts >= MAX_TTS_RECOVERY_ATTEMPTS) {
+            android.util.Log.e("WAK-Audio", "TTS giving up after ${speech.recoveryAttempts} retries: $reason")
+            resetTtsLocked(requeueCurrent = false)
+            finishCurrentLocked()
+            return
+        }
+
+        speech.recoveryAttempts++
+        android.util.Log.w(
+            "WAK-Audio",
+            "TTS recovery ${speech.recoveryAttempts}/$MAX_TTS_RECOVERY_ATTEMPTS: $reason"
+        )
+        resetTtsLocked(requeueCurrent = true)
+        main.postDelayed({ synchronized(lock) { if (!microphoneActive) resumeLocked() } }, TTS_RETRY_DELAY_MS)
+    }
+
+    private fun resetTtsLocked(requeueCurrent: Boolean) {
+        if (requeueCurrent) {
+            val speech = current as? Output.Speech
+            if (speech != null) {
+                currentToken++
+                speechSpeaking = false
+                queue.addFirst(speech)
+                current = null
+                currentSpeechPart = 0
+            }
+        }
+        runCatching { tts?.stop() }
+        runCatching { tts?.shutdown() }
+        tts = null
+        ttsReady = false
     }
 
     private fun startFileLocked(file: Output.FileAudio) {
@@ -391,6 +499,8 @@ class AudioArbiter private constructor(context: Context) {
         private const val LINK_VOLUME = 0.5f
         private const val RESUME_AFTER_MIC_MS = 2_000L
         private const val FOCUS_RETRY_MS = 1_000L
+        private const val TTS_RETRY_DELAY_MS = 500L
+        private const val MAX_TTS_RECOVERY_ATTEMPTS = 3
         private const val MANUAL_DEBOUNCE_MS = 750L
 
         @Volatile private var instance: AudioArbiter? = null
