@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 class NotifListenerService : NotificationListenerService() {
@@ -36,6 +37,8 @@ class NotifListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "WAK-ReplyAction"
+        /** Dados de diagnóstico de reposts, sempre com identificadores e conteúdo em hash. */
+        private const val TAG_NOTIFICATION_TRACE = "WAK-NotifTrace"
         private const val TAG_AUDIO_CAPTURE = "WAK-AudioCapture"
         private const val TAG_VOICE_GATE = "WAK-VoiceGate"
         private const val DEDUP_WINDOW_MS = 2000L
@@ -246,6 +249,7 @@ class NotifListenerService : NotificationListenerService() {
         val isVideo = messageVideo != null || MediaHints.looksLikeVideoMessage(text, isGroup)
         val isVoice = MediaVault.looksLikeVoiceMessage(text)
         val messageTimestamp = lastMessageTimestamp(sbn.notification)
+        val transientNotificationKey = transientProgressNotificationKey(sbn, messageTimestamp)
 
         val decision = repostGuard.classify(
             packageName = sbn.packageName,
@@ -254,7 +258,16 @@ class NotifListenerService : NotificationListenerService() {
             messageTime = messageTimestamp,
             hasImageContent = picture != null || messageImage != null,
             hasVideoContent = messageVideo != null,
-            now = System.currentTimeMillis()
+            now = System.currentTimeMillis(),
+            transientNotificationKey = transientNotificationKey
+        )
+        traceNotificationRepost(
+            sbn = sbn,
+            sender = title,
+            text = text.trim(),
+            messageTimestamp = messageTimestamp,
+            messageMedia = messageMedia,
+            decision = decision
         )
         val record = when (decision) {
             is RepostGuard.Decision.Drop -> return
@@ -401,7 +414,10 @@ class NotifListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.packageName in watchedPackages) ReplyActionRegistry.forget(sbn.key)
+        if (sbn.packageName in watchedPackages) {
+            repostGuard.forgetTransientNotification(sbn.packageName, sbn.key)
+            ReplyActionRegistry.forget(sbn.key)
+        }
     }
 
     private fun cacheReplyAction(sbn: StatusBarNotification, sender: String) {
@@ -412,6 +428,62 @@ class NotifListenerService : NotificationListenerService() {
             actions = sbn.notification.actions
         ) ?: return
         android.util.Log.d(TAG, "Reply action cached for ${sbn.packageName}|$sender (key=$resultKey)")
+    }
+
+    /**
+     * Evidência sanitizada para comparar reposts reais no aparelho. Nunca escrever conteúdo,
+     * nomes, URIs ou [StatusBarNotification.key] em claro: estes campos podem conter dados
+     * privados. Os hashes curtos permitem correlacionar as atualizações no mesmo logcat.
+     */
+    private fun traceNotificationRepost(
+        sbn: StatusBarNotification,
+        sender: String,
+        text: String,
+        messageTimestamp: Long?,
+        messageMedia: NotificationMedia?,
+        decision: RepostGuard.Decision
+    ) {
+        val notification = sbn.notification
+        val messageCount = runCatching {
+            @Suppress("DEPRECATION")
+            notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.size ?: 0
+        }.getOrDefault(-1)
+        val decisionName = when (decision) {
+            is RepostGuard.Decision.New -> "new"
+            is RepostGuard.Decision.Drop -> "drop"
+            is RepostGuard.Decision.AttachImage -> "attach_media"
+        }
+        android.util.Log.i(
+            TAG_NOTIFICATION_TRACE,
+            "event=posted pkg=${sbn.packageName}" +
+                " sbn=${traceHash(sbn.key)} id=${sbn.id} channel=${notification.channelId ?: "none"}" +
+                " group=${traceHash(sbn.groupKey ?: "")}" +
+                " post=${sbn.postTime} sender=${traceHash(sender)} text=${traceHash(text)}" +
+                " messages=$messageCount lastMessageTs=${messageTimestamp ?: 0L}" +
+                " mediaMime=${messageMedia?.mimeType ?: "none"}" +
+                " mediaUri=${messageMedia?.uri?.toString()?.let(::traceHash) ?: "none"}" +
+                " decision=$decisionName"
+        )
+    }
+
+    private fun traceHash(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        .take(12)
+
+    /**
+     * Progresso de envio não representa uma mensagem da conversa: no A15, o WhatsApp atualiza
+     * a mesma notificação `sending_media` com rótulos localizados diferentes e sem
+     * MessagingStyle. Só esse formato pode usar [StatusBarNotification.key] como identidade,
+     * pois uma notificação de conversa reutiliza a chave para várias mensagens legítimas.
+     */
+    private fun transientProgressNotificationKey(
+        sbn: StatusBarNotification,
+        messageTimestamp: Long?
+    ): String? {
+        if (messageTimestamp != null) return null
+        if (sbn.notification.category != Notification.CATEGORY_PROGRESS) return null
+        return sbn.key.takeIf { it.isNotBlank() }
     }
 
     private fun lastMessageTimestamp(notification: Notification): Long? = runCatching {

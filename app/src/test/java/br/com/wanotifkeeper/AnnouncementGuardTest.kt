@@ -14,6 +14,13 @@ class AnnouncementGuardTest {
     }
 
     @Test
+    fun `variantes localizadas do envio de video sao um unico anuncio`() {
+        val guard = AnnouncementGuard()
+        assertTrue(guard.shouldAnnounce("com.whatsapp", "WhatsApp", "Sending video to Clipboard", 1_000))
+        assertFalse(guard.shouldAnnounce("com.whatsapp", "WhatsApp", "Enviando 1 vídeo", 1_050))
+    }
+
+    @Test
     fun `sending volta a poder ser anunciado depois da janela`() {
         val guard = AnnouncementGuard()
         assertTrue(guard.shouldAnnounce("com.whatsapp", "Ana", "Enviando", 1_000))

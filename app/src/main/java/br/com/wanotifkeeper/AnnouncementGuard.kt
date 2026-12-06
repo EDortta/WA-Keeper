@@ -68,8 +68,16 @@ class AnnouncementGuard(
         const val LOCATION_TTL_MS = 10 * 60_000L
         private const val MAX_ENTRIES = 300
 
+        /**
+         * Rótulos de progresso do WhatsApp. Além de `Sending…`, versões recentes alternam
+         * entre, por exemplo, `Sending video to <group>` e `Enviando 1 vídeo`; ambos são a
+         * mesma operação transitória e não mensagens que alguém escreveu na conversa.
+         */
         private val SENDING = Regex(
-            "^(sending|enviando)(?:\\s+(?:a|o|um|uma)?\\s*(?:message|mensagem|archivo|arquivo|audio|áudio|video|vídeo|image|imagem|photo|foto|document|documento|media|mídia))?[.! ]*$",
+            "^(?:" +
+                "sending(?:\\s+(?:\\d+\\s+)?(?:message|file|audio|video|image|photo|document|media)(?:\\s+to\\s+.+)?)?" +
+                "|enviando(?:\\s+(?:\\d+\\s+)?(?:um\\s+|uma\\s+)?(?:mensagem|archivo|arquivo|audio|áudio|video|vídeo|image|imagem|photo|foto|document|documento|media|mídia|midia)(?:\\s+(?:para|ao|à)\\s+.+)?)?" +
+                ")[.! ]*$",
             RegexOption.IGNORE_CASE
         )
         private val LOCATION = Regex(

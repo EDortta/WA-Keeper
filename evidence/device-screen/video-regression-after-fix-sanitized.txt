@@ -1,0 +1,20 @@
+WA-Keeper — validação sanitizada da regressão de anúncio de vídeo
+Data local: 2026-12-06
+Aparelho: A15 via ADB (identificador não incluído nesta evidência)
+Cenário: vídeo de 48 s enviado ao grupo de teste; leitura manual ativa.
+
+Resultado da operação de progresso do WhatsApp:
+- a mesma chave de notificação e o mesmo canal sending_media@1 receberam duas atualizações;
+- os hashes de texto diferiram, mas a primeira foi decision=new e a segunda decision=drop;
+- houve uma única decisão AUTO de TTS para essa operação.
+
+Linhas estruturais (conteúdo, nomes, URIs e sbn.key permanecem somente em hash):
+12-06 15:55:37.604  9336  9336 I WAK-NotifTrace: event=posted pkg=com.whatsapp sbn=92adbe76697e id=3 channel=sending_media@1 group=92adbe76697e post=1796583337349 sender=6a40edf1fc87 text=b8ed5279e897 messages=0 lastMessageTs=0 mediaMime=none mediaUri=none decision=new
+12-06 15:55:37.960  9336  9336 I WAK-NotifTrace: event=posted pkg=com.whatsapp sbn=92adbe76697e id=3 channel=sending_media@1 group=92adbe76697e post=1796583337352 sender=6a40edf1fc87 text=f3ae1dba940b messages=0 lastMessageTs=0 mediaMime=none mediaUri=none decision=drop
+12-06 15:55:37.624  9336  9336 D WAK-TtsLocation: decision=AUTO allowed=true places=2 locationAvailable=false motion=false manual=true
+
+Contagem da operação sending_media@1: new=1, drop=1, decisões AUTO de TTS=1.
+
+Observação: o mesmo envio também gerou notificações independentes no WhatsApp Business;
+elas os hashes de chave/remetente/texto, o canal e/ou o timestamp da mensagem são distintos.
+Elas não foram classificadas como repost da notificação de progresso acima.

@@ -22,6 +22,10 @@ import kotlinx.coroutines.CompletableDeferred
  *  - **Aproximada**: sem `MessagingStyle` só resta `pacote|remetente|texto`, que não distingue
  *    a mesma pessoa mandando "ok" duas vezes de propósito. Aí a memória é curta — poucos
  *    segundos —, aceitando de volta o duplicado raro para não engolir mensagem legítima.
+ *  - **Operação transitória**: uma notificação de progresso sem `MessagingStyle` (por exemplo,
+ *    o envio de vídeo) muda texto e não possui timestamp de mensagem. Enquanto a mesma chave
+ *    de notificação existir, ela é a única identidade confiável; a remoção da notificação
+ *    encerra a operação para que o próximo envio seja novo.
  */
 class RepostGuard(
     private val exactTtlMs: Long = EXACT_TTL_MS,
@@ -63,12 +67,19 @@ class RepostGuard(
         messageTime: Long?,
         hasImageContent: Boolean,
         now: Long,
-        hasVideoContent: Boolean = false
+        hasVideoContent: Boolean = false,
+        /** Chave de uma operação de progresso sem MessagingStyle; nunca usar para conversas. */
+        transientNotificationKey: String? = null
     ): Decision {
         purge(now)
 
-        val exact = messageTime != null && messageTime > 0L
-        val key = if (exact) "$packageName|$sender|$messageTime|$text" else "$packageName|$sender|$text"
+        val operationKey = transientNotificationKey?.takeIf { it.isNotBlank() }
+        val exact = operationKey != null || (messageTime != null && messageTime > 0L)
+        val key = when {
+            operationKey != null -> "$packageName|operation|$operationKey"
+            exact -> "$packageName|$sender|$messageTime|$text"
+            else -> "$packageName|$sender|$text"
+        }
 
         val previous = seen[key]
         if (previous == null) {
@@ -88,6 +99,16 @@ class RepostGuard(
             return Decision.AttachImage(previous)
         }
         return Decision.Drop
+    }
+
+    /**
+     * Uma chave de progresso só é uma identidade até a operação acabar. Chamado pelo listener
+     * em [NotificationListenerService.onNotificationRemoved], evitando que dois envios em
+     * sequência que reutilizem o mesmo id interno do WhatsApp sejam confundidos.
+     */
+    @Synchronized
+    fun forgetTransientNotification(packageName: String, notificationKey: String) {
+        seen.remove("$packageName|operation|$notificationKey")
     }
 
     private fun purge(now: Long) {
