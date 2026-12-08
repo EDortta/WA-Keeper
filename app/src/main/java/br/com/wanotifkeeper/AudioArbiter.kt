@@ -9,9 +9,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import java.io.File
 
 /** Autoridade única de saída de áudio do WA-Keeper. */
 class AudioArbiter private constructor(context: Context) {
@@ -42,14 +44,17 @@ class AudioArbiter private constructor(context: Context) {
     private var speechSpeaking = false
     private var player: MediaPlayer? = null
     private var playerPrepared = false
+    private var playerIsSpeech = false
+    private var pendingSpeechFile: File? = null
 
     private var microphoneActive = false
     private var focusHeld = false
     private var lastManualKey: String? = null
     private var lastManualTapAt = 0L
+    private var playbackStateListener: ((Boolean) -> Unit)? = null
 
     private val audioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
@@ -133,6 +138,7 @@ class AudioArbiter private constructor(context: Context) {
         currentSpeechPart = 0
         currentToken++
         abandonFocusLocked()
+        notifyPlaybackStateLocked()
         true
     }
 
@@ -149,6 +155,14 @@ class AudioArbiter private constructor(context: Context) {
 
     fun isBusy(): Boolean = synchronized(lock) { current != null || queue.isNotEmpty() }
 
+    /** Informa ao serviço de notificações quando existe áudio que precisa de foreground. */
+    fun setPlaybackStateListener(listener: ((Boolean) -> Unit)?) {
+        synchronized(lock) {
+            playbackStateListener = listener
+            listener?.invoke(current != null || queue.isNotEmpty())
+        }
+    }
+
     fun pauseAll() {
         synchronized(lock) {
             queue.clear()
@@ -160,6 +174,7 @@ class AudioArbiter private constructor(context: Context) {
             currentSpeechPart = 0
             microphoneActive = false
             abandonFocusLocked()
+            notifyPlaybackStateLocked()
         }
     }
 
@@ -223,6 +238,7 @@ class AudioArbiter private constructor(context: Context) {
         synchronized(lock) {
             queue.addLast(output)
             resumeLocked()
+            notifyPlaybackStateLocked()
         }
     }
 
@@ -237,6 +253,7 @@ class AudioArbiter private constructor(context: Context) {
         currentSpeechPart = 0
         queue.addFirst(speech)
         resumeLocked()
+        notifyPlaybackStateLocked()
     }
 
     private fun resumeLocked() {
@@ -250,6 +267,10 @@ class AudioArbiter private constructor(context: Context) {
             }
             is Output.Speech -> {
                 if (!requestFocusLocked() || speechSpeaking) return
+                if (playerIsSpeech) {
+                    if (playerPrepared) runCatching { player?.start() }
+                    return
+                }
                 startSpeechPartLocked(now)
                 return
             }
@@ -259,6 +280,7 @@ class AudioArbiter private constructor(context: Context) {
         val next = queue.removeFirstOrNull()
         if (next == null) {
             abandonFocusLocked()
+            notifyPlaybackStateLocked()
             return
         }
         if (!requestFocusLocked()) {
@@ -275,15 +297,35 @@ class AudioArbiter private constructor(context: Context) {
             is Output.Speech -> startSpeechPartLocked(next)
             is Output.FileAudio -> startFileLocked(next)
         }
+        notifyPlaybackStateLocked()
     }
 
     private fun ensureTtsLocked() {
         if (tts != null) return
-        val engine = TextToSpeech(appContext) { status ->
+        val configuredEngine = Settings.Secure.getString(
+            appContext.contentResolver,
+            Settings.Secure.TTS_DEFAULT_SYNTH
+        )?.trim()?.takeIf { it.isNotEmpty() }
+        val engine = if (configuredEngine != null) {
+            TextToSpeech(appContext, { status ->
+                onTtsInitialized(status, configuredEngine)
+            }, configuredEngine)
+        } else {
+            TextToSpeech(appContext) { status ->
+                onTtsInitialized(status, null)
+            }
+        }
+        tts = engine
+    }
+
+    private fun onTtsInitialized(status: Int, engineName: String?) {
             main.post {
                 synchronized(lock) {
                     if (status != TextToSpeech.SUCCESS) {
-                        android.util.Log.e("WAK-Audio", "TTS init failed status=$status")
+                        android.util.Log.e(
+                            "WAK-Audio",
+                            "TTS init failed status=$status engine=${engineName ?: "default"}"
+                        )
                         recoverSpeechLocked("init status=$status")
                         return@synchronized
                     }
@@ -311,17 +353,22 @@ class AudioArbiter private constructor(context: Context) {
                             }
                         })
                     }.onFailure {
-                        android.util.Log.e("WAK-Audio", "TTS configuration failed", it)
+                        android.util.Log.e(
+                            "WAK-Audio",
+                            "TTS configuration failed engine=${engineName ?: "default"}",
+                            it
+                        )
                         recoverSpeechLocked("configuration failure")
                         return@synchronized
                     }
                     ttsReady = true
-                    android.util.Log.i("WAK-Audio", "TTS ready")
+                    android.util.Log.i(
+                        "WAK-Audio",
+                        "TTS ready engine=${engineName ?: "default"}"
+                    )
                     resumeLocked()
                 }
             }
-        }
-        tts = engine
     }
 
     private fun startSpeechPartLocked(speech: Output.Speech) {
@@ -340,10 +387,13 @@ class AudioArbiter private constructor(context: Context) {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, part.volume)
         }
         speechSpeaking = true
+        val outputFile = File(appContext.cacheDir, "wak-tts-${currentToken}-${currentSpeechPart}.wav")
+        outputFile.delete()
+        pendingSpeechFile = outputFile
         val result = runCatching {
-            tts?.speak(part.text, TextToSpeech.QUEUE_FLUSH, params, id)
+            tts?.synthesizeToFile(part.text, params, outputFile, id)
         }.getOrNull()
-        android.util.Log.d("WAK-Audio", "TTS speak result=${result ?: "null"} part=${currentSpeechPart + 1}/${speech.parts.size}")
+        android.util.Log.d("WAK-Audio", "TTS synthesize result=${result ?: "null"} part=${currentSpeechPart + 1}/${speech.parts.size}")
         if (result != TextToSpeech.SUCCESS) {
             speechSpeaking = false
             recoverSpeechLocked("speak result=${result ?: "null"}")
@@ -355,10 +405,53 @@ class AudioArbiter private constructor(context: Context) {
             val speech = current as? Output.Speech ?: return
             val expected = "$currentToken:$currentSpeechPart"
             if (utteranceId != expected) return
-            speechSpeaking = false
-            currentSpeechPart++
-            if (currentSpeechPart < speech.parts.size) startSpeechPartLocked(speech)
-            else finishCurrentLocked()
+            val file = pendingSpeechFile ?: return recoverSpeechLocked("missing synthesized file")
+            pendingSpeechFile = null
+            startSpeechPlayerLocked(speech, file)
+        }
+    }
+
+    private fun startSpeechPlayerLocked(speech: Output.Speech, file: File) {
+        releasePlayerLocked()
+        playerIsSpeech = true
+        playerPrepared = false
+        val mp = MediaPlayer()
+        player = mp
+        mp.setAudioAttributes(audioAttributes)
+        mp.setOnCompletionListener {
+            synchronized(lock) {
+                if (player !== it || current !== speech) return@synchronized
+                file.delete()
+                releasePlayerLocked()
+                playerIsSpeech = false
+                speechSpeaking = false
+                currentSpeechPart++
+                if (currentSpeechPart < speech.parts.size) startSpeechPartLocked(speech)
+                else finishCurrentLocked()
+            }
+        }
+        mp.setOnErrorListener { mediaPlayer, _, _ ->
+            synchronized(lock) {
+                if (player === mediaPlayer) {
+                    file.delete()
+                    recoverSpeechLocked("synthesized playback error")
+                }
+            }
+            true
+        }
+        mp.setOnPreparedListener {
+            synchronized(lock) {
+                if (player !== it || current !== speech) return@synchronized
+                playerPrepared = true
+                if (!microphoneActive && focusHeld) runCatching { it.start() }
+            }
+        }
+        runCatching {
+            mp.setDataSource(file.absolutePath)
+            mp.prepareAsync()
+        }.onFailure {
+            file.delete()
+            recoverSpeechLocked("synthesized file setup failure")
         }
     }
 
@@ -442,12 +535,18 @@ class AudioArbiter private constructor(context: Context) {
         speechSpeaking = false
         currentToken++
         resumeLocked()
+        notifyPlaybackStateLocked()
     }
 
     private fun releasePlayerLocked() {
         runCatching { player?.release() }
         player = null
         playerPrepared = false
+        playerIsSpeech = false
+    }
+
+    private fun notifyPlaybackStateLocked() {
+        playbackStateListener?.invoke(current != null || queue.isNotEmpty())
     }
 
     private fun requestFocusLocked(): Boolean {

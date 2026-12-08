@@ -6,9 +6,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
@@ -55,6 +58,7 @@ class NotifListenerService : NotificationListenerService() {
         private const val VOICE_GATE_CHECK_MS = 7000L
         private const val VOICE_CHANNEL_ID = "voice_commands"
         private const val NOTIF_ID_VOICE_LISTENING = 42
+        private const val AUDIO_CHANNEL_ID = "audio_playback"
 
         /** Distância máxima entre o horário da mensagem do MessagingStyle e o postTime. */
         private const val MESSAGE_TS_TOLERANCE_MS = 60_000L
@@ -79,6 +83,8 @@ class NotifListenerService : NotificationListenerService() {
     private var speaker: Speaker? = null
     private var audioPlayer: AudioPlayer? = null
     private var beeper: Beeper? = null
+    private var audioForeground = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile private var voiceListening = false
     @Volatile private var directCommandArmedFor = 0L
@@ -166,6 +172,9 @@ class NotifListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        AudioArbiter.get(applicationContext).setPlaybackStateListener { active ->
+            mainHandler.post { updateAudioPlaybackForeground(active) }
+        }
         Prefs.registerChangeListener(applicationContext, voicePrefsListener)
         if (Prefs.isBankModeEnabled(applicationContext)) {
             enterBankModePause()
@@ -181,6 +190,7 @@ class NotifListenerService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        AudioArbiter.get(applicationContext).setPlaybackStateListener(null)
         Prefs.unregisterChangeListener(applicationContext, voicePrefsListener)
         motion.stop()
         callDetector.stop()
@@ -195,6 +205,7 @@ class NotifListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        AudioArbiter.get(applicationContext).setPlaybackStateListener(null)
         Prefs.unregisterChangeListener(applicationContext, voicePrefsListener)
         motion.stop()
         callDetector.stop()
@@ -572,9 +583,12 @@ class NotifListenerService : NotificationListenerService() {
                 }
             }
 
-            if (Prefs.isAudioPlayInMotion(applicationContext) &&
-                (motion.isInMotion() || ManualReadMode.isEnabled())
-            ) {
+            val audioPlaybackAllowed = TtsLocationPolicy.playbackAllowed(
+                applicationContext,
+                motion = motion.isInMotion(),
+                manual = ManualReadMode.isEnabled()
+            )
+            if (Prefs.isAudioPlayInMotion(applicationContext) && audioPlaybackAllowed) {
                 if (callDetector.isInCall()) {
                     synchronized(pendingDuringCall) { pendingDuringCall.add(PendingPlayback.Audio(path)) }
                     beeper().beep()
@@ -707,7 +721,60 @@ class NotifListenerService : NotificationListenerService() {
         voiceListening = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         voiceEngine.stop()
+        if (AudioArbiter.get(applicationContext).isBusy()) {
+            updateAudioPlaybackForeground(true)
+        }
         android.util.Log.d(TAG_VOICE_GATE, "OFF")
+    }
+
+    private fun updateAudioPlaybackForeground(active: Boolean) {
+        if (active) {
+            val manager = getSystemService(NotificationManager::class.java)
+            if (manager.getNotificationChannel(AUDIO_CHANNEL_ID) == null) {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        AUDIO_CHANNEL_ID,
+                        "Leitura em voz alta",
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply { setSound(null, null) }
+                )
+            }
+            val channelId = if (voiceListening) VOICE_CHANNEL_ID else AUDIO_CHANNEL_ID
+            val title = if (voiceListening) {
+                "WA Keeper ouvindo comandos e lendo mensagens"
+            } else {
+                "WA Keeper lendo mensagens"
+            }
+            val notification = NotificationCompat.Builder(applicationContext, channelId)
+                .setSmallIcon(if (voiceListening) android.R.drawable.ic_btn_speak_now else R.drawable.ic_play)
+                .setContentTitle(title)
+                .setOngoing(true)
+                .setSilent(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
+                    if (voiceListening) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+                startForeground(NOTIF_ID_VOICE_LISTENING, notification, type)
+            } else {
+                startForeground(NOTIF_ID_VOICE_LISTENING, notification)
+            }
+            audioForeground = true
+        } else if (audioForeground) {
+            if (voiceListening) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        NOTIF_ID_VOICE_LISTENING,
+                        buildListeningNotification(),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    )
+                } else {
+                    startForeground(NOTIF_ID_VOICE_LISTENING, buildListeningNotification())
+                }
+            } else {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                audioForeground = false
+            }
+        }
     }
 
     private fun buildListeningNotification(): Notification {
